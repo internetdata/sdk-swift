@@ -13,7 +13,7 @@ Add the package to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/internetdata/sdk-swift.git", from: "3.5.0"),
+    .package(url: "https://github.com/internetdata/sdk-swift.git", from: "4.0.0"),
 ]
 ```
 
@@ -61,6 +61,24 @@ Every setting has a default, and `InternetDataClient.Options` is where you chang
 ```swift
 let client = InternetDataClient(options: .init(apiKey: key, concurrency: 32, retries: 4))
 ```
+
+### When your lookups with every field are used up
+
+Your organization's key has an allowance of lookups with every field: a free key's is the UTC day's, and a paid key's is its quota, or its overage cap where overage is on. Past it the API keeps answering, with the basics and `capReached` true, and a call that reads such an answer throws `quotaExceeded` rather than hand it back, so a program never runs on without the fields it was built on without anyone noticing. The error has status 200, is never retried, and carries the answer in `result`, typed as the call's: `.lookup` for `lookup`, `myIP` and a batch entry, `.asn` for `lookupASN` and `.domain` for `lookupDomain`. No option turns it off, and catching it is how you carry on:
+
+```swift
+do {
+    let result = try await client.lookup("146.70.116.130")
+    print(result.isVpn ?? false)
+} catch let error as InternetDataError where error.kind == .quotaExceeded {
+    // This organization's lookups with every field are used up; the answer has the basics.
+    if case .lookup(let basics)? = error.result {
+        print(basics.location.country)   // AT
+    }
+}
+```
+
+A bogon and a call without a key never throw it: neither carries `capReached`. A `quotaExceeded` that is a `429` has no `result`.
 
 ### Your own address
 
@@ -134,7 +152,7 @@ for (ip, outcome) in results {
 }
 ```
 
-Results are keyed by address, in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. `results["8.8.8.8"]` gets one back on its own, and `results.keys` is the order you passed in.
+Results are keyed by address, in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address answered with only the basics (`capReached` true) fails the same way: its value is the `quotaExceeded` error, with the answer in `error.result`, and `results.values` leaves it out. `results["8.8.8.8"]` gets one back on its own, and `results.keys` is the order you passed in.
 
 How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt at a chunk may take, are configurable per call:
 
@@ -163,7 +181,7 @@ let client = InternetDataClient(options: .init(cache: .init(maxEntries: 50_000, 
 let clientNoCache = InternetDataClient(options: .init(cache: nil))
 ```
 
-An answer with `trialExpired` or `capReached` true is cached for a minute at most, so the next day's full answers or a raised cap reach you within a minute.
+An answer with `capReached` true is cached for a minute at most, so the next day's full answers or a raised cap reach you within a minute, and each hit throws `quotaExceeded` again: a busy address costs one request a minute, never one per call.
 
 ### Private and reserved addresses
 
@@ -204,7 +222,7 @@ do {
 
 `kind` is one of `badRequest`, `unauthorized`, `forbidden`, `rateLimited`, `quotaExceeded`, `serverError` or `network`. A database call's `message` is the API's `rc`, such as `NOT_LICENSED`.
 
-Note that `rateLimited` and `quotaExceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, so retrying later works; but one without it is `quotaExceeded`, such as when the day's lookups without a key from your address are used up and a free key answers more. The library retries rate limits for you, waiting as long as the API asks, but never `quotaExceeded`. A paid key past its overage cap gets `capReached` instead.
+Note that `rateLimited` and `quotaExceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, so retrying later works; but one without it is `quotaExceeded`, such as when the day's lookups without a key from your address are used up and a free key answers more. The library retries rate limits for you, waiting as long as the API asks, but never `quotaExceeded`. A key past its organization's allowance is never answered with a 429: it gets the basics with `capReached`, and that answer throws `quotaExceeded` too, with the answer as `error.result` ([above](#when-your-lookups-with-every-field-are-used-up)).
 
 Each attempt is abandoned after 30 seconds by default (`timeout` on the options), which fails as a retryable `network` error. A download is timed only until object storage starts answering, so a large file is never cut off. One call can set its own, longer or shorter - `lookup`, `myIP`, `lookupASN`, `lookupDomain`, `myEntitlement`, a batch, every `oauth` method, and every `client.database` call but the transfers:
 
@@ -375,15 +393,14 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The basics leave out `isVpn`, the proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the detail behind them, the company and the abuse contact, the Whois records and the paid members inside `location` and `asn`, such as `location.city`; a free key's answer carries `trialExpired`, true once its organization's full answers for the UTC day are used and the answer has the basics. A paid key's carries `capReached`, true once its organization's overage cap is reached, when the answer has the basics and isn't billed. Every member a plan can leave out is `Optional`, where `nil` means "not in your plan" rather than "checked, and no". These keep their types and read empty when the answer leaves them out: the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent` stay `Bool` and read `false`, and the detail object behind each (`bot`, `carrier`, ...) is `nil`; `asn.type` stays a `String` and reads `""`; `company` and `abuse` stay a `Company` and an `AbuseContact` and read empty, a `name` and `domain` or an `email` of `""` with every other member `nil`. One the answer carries reads as served.
+The basics leave out `isVpn`, the proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the detail behind them, the company and the abuse contact, the Whois records and the paid members inside `location` and `asn`, such as `location.city` and `asn.type`; an answer to a key carries `capReached`, true once its organization's allowance is used and the answer has the basics ([above](#when-your-lookups-with-every-field-are-used-up)). Every member an answer can leave out is `Optional`, where `nil` means "not in this answer" rather than "checked, and no". Since 4.0.0 that includes the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, `asn.type`, `company` and `abuse`, which read `false`, `""` and an empty object through 3.5.0. One the answer carries reads as served, and a `null` where the API allows none is still an answer the call cannot read.
 
 ```swift
 result.isHosting ?? false   // when you only want the flag
-result.isHosting == nil     // in the basics: not in your plan
+result.isHosting == nil     // in the basics: not in this answer
 result.location.city == nil // the same, inside a shared object
-result.company.name.isEmpty // no company in the answer, as in the basics
-result.trialExpired == true // a free key's full answers for the day are used
-result.capReached == true   // a paid key is past its overage cap
+result.company == nil       // no company in the answer, as in the basics
+result.capReached == false  // a key's answer with every field; a capped one threw
 ```
 
 ### A value the API adds
