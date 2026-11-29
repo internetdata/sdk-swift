@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.0.0 - 2026-11-29
+
+### Breaking changes
+
+- A capped answer raises quota_exceeded, and held members read nil ([`81a9469`](https://github.com/internetdata/sdk-swift/commit/81a94694ab5026226c5ad65b690dd162d263fa0a))
+- Remove trialExpired: capReached is on every answer to a key ([`81a9469`](https://github.com/internetdata/sdk-swift/commit/81a94694ab5026226c5ad65b690dd162d263fa0a))
+- Read the eight flags the basics leave out, Asn.type, company and abuse as nil when an answer leaves them out ([`81a9469`](https://github.com/internetdata/sdk-swift/commit/81a94694ab5026226c5ad65b690dd162d263fa0a))
+
 ## 3.5.0 - 2026-11-29
 
 ### Fixes
