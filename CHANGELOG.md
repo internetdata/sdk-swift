@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 3.5.0 - 2026-11-29
+
+### Fixes
+
+- Read a lookup answer without company or abuse ([`ca954c9`](https://github.com/internetdata/sdk-swift/commit/ca954c92e40d970df78a48225cb436459160908c))
+- README: what a lookup without a key answers ([`e180ce7`](https://github.com/internetdata/sdk-swift/commit/e180ce703ce223107f0300101c310c808a305e25))
+
 ## 3.4.0 - 2026-11-26
 
 ### Fixes
