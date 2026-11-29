@@ -41,13 +41,11 @@ public struct DomainLookupResult: Sendable, Hashable {
     /// The registered domains whose home page links to it. On a paid plan
     /// or a free key's full answers.
     public let backlinks: DomainBacklinks?
-    /// On answers to a key on the free plan only: `false` while its organization's
-    /// lookups of the UTC day answer every field, `true` once those are used up and
-    /// the answer has the basics.
-    public let trialExpired: Bool?
-    /// On answers to a key on a paid plan only: `false` while the answer has every
-    /// field, `true` once its organization's overage cap is reached and the answer has
-    /// the basics. Lookups answered past the cap are not billed.
+    /// On every answer to a key, and on no other: `false` while the answer has every
+    /// field, `true` once its organization's allowance is used up and the answer has
+    /// the basics: a free key's full lookups for the UTC day, or a paid key's quota or
+    /// overage cap. A call raises ``InternetDataErrorKind/quotaExceeded`` for a `true`
+    /// one, carrying the answer as ``InternetDataError/result``.
     public let capReached: Bool?
 }
 
@@ -205,7 +203,6 @@ extension DomainLookupResult {
         }
         self.redirects = body.redirects.map { DomainRedirects(total: $0.total, domains: $0.domains) }
         self.backlinks = body.backlinks.map { DomainBacklinks(total: $0.total, domains: $0.domains) }
-        self.trialExpired = body.trialExpired
         self.capReached = body.capReached
     }
 }

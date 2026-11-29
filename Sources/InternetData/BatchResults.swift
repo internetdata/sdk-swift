@@ -3,7 +3,9 @@
 /// Keyed by address rather than positional, so duplicates in the input collapse
 /// to a single request and you never have to line two lists up. An address that
 /// failed carries its error as its value, so one bad entry cannot lose the rest
-/// of the answers.
+/// of the answers. An entry answered with `capReached` true is a failure too:
+/// ``InternetDataErrorKind/quotaExceeded``, carrying its answer, with the basics, as
+/// ``InternetDataError/result``.
 ///
 /// `Dictionary` makes no promise about iteration order and Swift has no ordered
 /// dictionary in the standard library, so this holds the input order alongside
@@ -21,7 +23,7 @@ public struct BatchResults: Sendable, Hashable {
     public var count: Int { keys.count }
     public var isEmpty: Bool { keys.isEmpty }
 
-    /// The successful answers only, in input order.
+    /// The successful answers only, in input order: a capped entry is not one.
     public var values: [LookupResult] {
         keys.compactMap { try? outcomes[$0]?.get() }
     }
@@ -39,6 +41,12 @@ public struct BatchResults: Sendable, Hashable {
     init(keys: [String], outcomes: [String: Outcome]) {
         self.keys = keys
         self.outcomes = outcomes
+    }
+
+    /// An entry's outcome: its answer, or ``InternetDataErrorKind/quotaExceeded``
+    /// carrying it when it has the basics.
+    static func outcome(of answer: LookupResult) -> Outcome {
+        answer.capReached == true ? .failure(.capped(answer.capped)) : .success(answer)
     }
 }
 

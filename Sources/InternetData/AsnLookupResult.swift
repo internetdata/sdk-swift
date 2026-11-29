@@ -17,54 +17,53 @@ public struct AsnLookupResult: Sendable, Hashable {
     public let allocated: String
     /// Its operator's domain.
     public let domain: String
-    /// The kind of network it runs. On a paid plan or the trial.
+    /// The kind of network it runs. On a paid plan or a free key's full answers.
     public let type: String?
-    /// The IPv4 addresses it announces. On a paid plan or the trial.
+    /// The IPv4 addresses it announces. On a paid plan or a free key's full answers.
     public let numIps: Int?
-    /// The IPv4 prefixes it announces. On a paid plan or the trial.
+    /// The IPv4 prefixes it announces. On a paid plan or a free key's full answers.
     public let numPrefixes4: Int?
-    /// The IPv6 prefixes it announces. On a paid plan or the trial.
+    /// The IPv6 prefixes it announces. On a paid plan or a free key's full answers.
     public let numPrefixes6: Int?
-    /// Its announcements RPKI calls valid. On a paid plan or the trial.
+    /// Its announcements RPKI calls valid. On a paid plan or a free key's full answers.
     public let rpkiValid: Int?
-    /// Its announcements RPKI calls invalid. On a paid plan or the trial.
+    /// Its announcements RPKI calls invalid. On a paid plan or a free key's full answers.
     public let rpkiInvalid: Int?
-    /// Its announcements with no RPKI record. On a paid plan or the trial.
+    /// Its announcements with no RPKI record. On a paid plan or a free key's full answers.
     public let rpkiNotFound: Int?
     /// Its ASN Whois record, every column, empty where the registry states
-    /// nothing. On a paid plan or the trial.
+    /// nothing. On a paid plan or a free key's full answers.
     public let whois: [String: String]?
     /// What it announces, IPv4 then IPv6, up to 20000 a family. On a paid plan
-    /// or the trial.
+    /// or a free key's full answers.
     public let prefixes: [AsnPrefix]?
     /// Its rank in ASN Extended by customer cone, 1 the largest; 0 for an AS
-    /// seen in no AS path. On a paid plan or the trial.
+    /// seen in no AS path. On a paid plan or a free key's full answers.
     public let rank: Int?
     /// Whether it is one of the transit-free networks at the top of the
-    /// hierarchy. On a paid plan or the trial.
+    /// hierarchy. On a paid plan or a free key's full answers.
     public let tier1: Bool?
-    /// How many AS numbers it gets transit from. On a paid plan or the trial.
+    /// How many AS numbers it gets transit from. On a paid plan or a free key's full answers.
     public let numUpstreams: Int?
-    /// Those AS numbers, ascending, up to 20000. On a paid plan or the trial.
+    /// Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
     public let upstreams: [Int]?
     /// How many AS numbers it exchanges its own and its customers' routes with.
-    /// On a paid plan or the trial.
+    /// On a paid plan or a free key's full answers.
     public let numPeers: Int?
-    /// Those AS numbers, ascending, up to 20000. On a paid plan or the trial.
+    /// Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
     public let peers: [Int]?
-    /// How many AS numbers it provides transit to. On a paid plan or the trial.
+    /// How many AS numbers it provides transit to. On a paid plan or a free key's full answers.
     public let numDownstreams: Int?
-    /// Those AS numbers, ascending, up to 20000. On a paid plan or the trial.
+    /// Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
     public let downstreams: [Int]?
     /// How many registered domains it hosts, and the 10 most popular. On a paid plan
-    /// or the trial.
+    /// or a free key's full answers.
     public let hostedDomains: AsnHostedDomains?
-    /// On answers to a key on the free plan only: `false` while its organization's
-    /// trial of every field lasts, `true` once the answer has Unlimited's.
-    public let trialExpired: Bool?
-    /// On answers to a key on a paid plan only: `false` while the answer has every
-    /// field, `true` once its organization's overage cap is reached and the answer has
-    /// Unlimited's. Lookups answered past the cap are not billed.
+    /// On every answer to a key, and on no other: `false` while the answer has every
+    /// field, `true` once its organization's allowance is used up and the answer has
+    /// the basics: a free key's full lookups for the UTC day, or a paid key's quota or
+    /// overage cap. A call raises ``InternetDataErrorKind/quotaExceeded`` for a `true`
+    /// one, carrying the answer as ``InternetDataError/result``.
     public let capReached: Bool?
 }
 
@@ -120,7 +119,6 @@ extension AsnLookupResult {
         self.numDownstreams = wire.numDownstreams
         self.downstreams = wire.downstreams
         self.hostedDomains = wire.hostedDomains.map { AsnHostedDomains(total: $0.total, domains: $0.domains) }
-        self.trialExpired = wire.trialExpired
         self.capReached = wire.capReached
     }
 }

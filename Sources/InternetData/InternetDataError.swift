@@ -6,6 +6,9 @@ import OpenAPIRuntime
 ///
 /// `retryAfter` is set only for ``InternetDataErrorKind/rateLimited``, and it is
 /// the wait the API asked for rather than one the library invented.
+///
+/// `result` is set only on the ``InternetDataErrorKind/quotaExceeded`` an answer
+/// raised: the answer itself, with the basics.
 public struct InternetDataError: Error, Sendable, Hashable {
     public let kind: InternetDataErrorKind
     /// A lookup refusal's `error`, or a database refusal's `rc`, when the API
@@ -15,6 +18,10 @@ public struct InternetDataError: Error, Sendable, Hashable {
     public let status: Int?
     /// The server-supplied wait, taken from `Retry-After`.
     public let retryAfter: Duration?
+    /// The answer a call raised ``InternetDataErrorKind/quotaExceeded`` for, typed
+    /// as that call's: the basics, so a catch can carry on with them. `nil` on
+    /// every other error, a `429` that is a spent quota included.
+    public let result: CappedAnswer?
 
     /// Whether retrying this exact request could succeed.
     public var isRetryable: Bool {
@@ -23,13 +30,24 @@ public struct InternetDataError: Error, Sendable, Hashable {
 
     public init(
         kind: InternetDataErrorKind, message: String,
-        status: Int? = nil, retryAfter: Duration? = nil,
+        status: Int? = nil, retryAfter: Duration? = nil, result: CappedAnswer? = nil,
     ) {
         self.kind = kind
         self.message = message
         self.status = status
         self.retryAfter = retryAfter
+        self.result = result
     }
+}
+
+/// The answer a call raised ``InternetDataErrorKind/quotaExceeded`` for, in the type
+/// of the call that raised it: an address lookup's, ``InternetDataClient/myIP(retries:timeout:)``'s
+/// and a batch entry's is ``lookup(_:)``, an AS lookup's ``asn(_:)`` and a domain
+/// lookup's ``domain(_:)``.
+public enum CappedAnswer: Sendable, Hashable {
+    case lookup(LookupResult)
+    case asn(AsnLookupResult)
+    case domain(DomainLookupResult)
 }
 
 /// Why a request failed.
@@ -39,6 +57,10 @@ public struct InternetDataError: Error, Sendable, Hashable {
 /// `Retry-After`; retrying works. A spent quota carries no such header and
 /// retrying will not help until the window rolls over or the limit is raised.
 /// The header is the only thing that distinguishes them.
+///
+/// ``quotaExceeded`` is also what an answer with `cap_reached` true raises: the
+/// organization's lookups with every field are used up and the answer has the
+/// basics, carried as ``InternetDataError/result``. Status 200, never retried.
 public enum InternetDataErrorKind: String, Sendable, Hashable, CaseIterable {
     case badRequest = "bad_request"
     case unauthorized = "unauthorized"
@@ -47,6 +69,37 @@ public enum InternetDataErrorKind: String, Sendable, Hashable, CaseIterable {
     case quotaExceeded = "quota_exceeded"
     case serverError = "server_error"
     case network = "network"
+}
+
+/// An answer that says whether it has every field.
+protocol CapCarrying: Sendable {
+    /// `true` on an answer with the basics, once the organization's lookups with
+    /// every field are used up.
+    var capReached: Bool? { get }
+    var capped: CappedAnswer { get }
+}
+
+extension CapCarrying {
+    /// This answer, or the ``InternetDataErrorKind/quotaExceeded`` it raises when it
+    /// has the basics.
+    func raisingWhenCapped() throws -> Self {
+        guard capReached == true else {
+            return self
+        }
+        throw InternetDataError.capped(capped)
+    }
+}
+
+extension LookupResult: CapCarrying {
+    var capped: CappedAnswer { .lookup(self) }
+}
+
+extension AsnLookupResult: CapCarrying {
+    var capped: CappedAnswer { .asn(self) }
+}
+
+extension DomainLookupResult: CapCarrying {
+    var capped: CappedAnswer { .domain(self) }
 }
 
 extension InternetDataError: CustomStringConvertible {
@@ -102,6 +155,16 @@ extension InternetDataError {
     /// an entry.
     static func fromEntry(status: Int, message: String) -> InternetDataError {
         from(status: status, headers: HTTPFields(), body: [], fallback: message)
+    }
+
+    /// What a call raises for an answer with `cap_reached` true: the answer is
+    /// carried, and neither a figure nor a plan is named.
+    static func capped(_ answer: CappedAnswer) -> InternetDataError {
+        InternetDataError(
+            kind: .quotaExceeded,
+            message: "this organization's lookups with every field are used up; this answer has the basics",
+            status: 200, result: answer,
+        )
     }
 
     /// A 2xx this call cannot read as its answer: retried like any other answer

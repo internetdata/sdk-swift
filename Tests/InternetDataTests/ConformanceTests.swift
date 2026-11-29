@@ -12,24 +12,6 @@ import Testing
 struct ConformanceTests {
     let corpus = Corpus.shared
 
-    // Held at their public type until the next major: these eight are `Bool`, so
-    // an answer without one reads false, where every other absent member reads
-    // absent. The one list the check below makes that exception for.
-    static let heldFlags = [
-        "is_bot", "is_carrier", "is_satellite", "is_ssh", "is_smtp", "is_web", "is_dns_resolver",
-        "is_bittorrent",
-    ]
-
-    // The AS's type is held the same way: a `String`, so an answer without one reads it empty.
-    static let heldInAsn = ["type"]
-
-    // `company` and `abuse` are held at their object types, so an answer without one reads
-    // the empty object: each required member empty, every other member absent.
-    static let heldObjects: [String: [String: JSONValue]] = [
-        "company": ["name": .string(""), "domain": .string("")],
-        "abuse": ["email": .string("")],
-    ]
-
     /// The corpus is worth nothing if a rename quietly empties it.
     @Test("the corpus carries every fixture family")
     func corpusIsPopulated() {
@@ -110,7 +92,11 @@ struct ConformanceTests {
         await #expect(stub.callCount == 0, "a bogon must not reach the network")
     }
 
-    @Test("every answer keeps absent apart from false, a shared object's members included")
+    // An answer with `cap_reached` true raises quota_exceeded and carries the answer as
+    // its `result`; a case that does not raise is read back as the call's own answer.
+    // Each branch is checked against the corpus, so a runner that ignored `raises`
+    // would read the capped cases as answers and fail them.
+    @Test("every answer keeps absent apart from false, and a capped one raises with its answer")
     func lookupPreservesAbsentVersusFalse() async throws {
         for testCase in corpus.lookup {
             let label = testCase.name
@@ -118,55 +104,131 @@ struct ConformanceTests {
                 Issue.record("\(label): no call reads \(testCase.call) of \(testCase.target)")
                 continue
             }
-            let stub = StubTransport([route: .init(status: testCase.status, body: testCase.body.encoded)])
-            let wire = try await call(testClient(stub))
-
-            let served = testCase.body.normalized
+            let capped = testCase.body["cap_reached"] == .bool(true)
             #expect(
-                wire == (testCase.call == "lookup" ? Self.readingHeldMembers(served) : served),
-                "\(label): the answer is not what was served",
+                (testCase.expect.raises != nil) == capped,
+                "\(label): a case raises exactly when its body says cap_reached true",
             )
-            for (name, want) in testCase.expect.present {
-                #expect(wire[name] == want.normalized, "\(label): \(name)")
-            }
-            for name in testCase.expect.objects {
-                switch wire[name] {
-                case .object?, .array?:
-                    continue
-                default:
-                    Issue.record("\(label): \(name) must be present")
-                }
-            }
-            for name in testCase.expect.empty {
-                #expect(wire[name] == .object([:]) || wire[name] == .array([]), "\(label): \(name) must be empty")
-            }
-            for name in testCase.expect.absent {
-                if Self.heldFlags.contains(name) {
-                    #expect(
-                        wire[name] == .bool(false), "\(label): \(name) is held at Bool, so absent reads false",
-                    )
-                } else if let empty = Self.heldObjects[name] {
-                    #expect(
-                        wire[name] == .object(empty),
-                        "\(label): \(name) is held at its object type, so absent reads empty",
-                    )
-                } else {
-                    #expect(wire[name] == nil, "\(label): \(name) must be ABSENT, not false or empty")
-                }
-            }
-            for (object, names) in testCase.expect.absentIn ?? [:] {
-                for name in names {
-                    if object == "asn", Self.heldInAsn.contains(name) {
-                        #expect(
-                            wire[object]?[name] == .string(""),
-                            "\(label): \(object).\(name) is held at String, so absent reads empty",
-                        )
-                    } else {
-                        #expect(wire[object]?[name] == nil, "\(label): \(object).\(name) must be ABSENT")
+            let stub = StubTransport([route: .init(status: testCase.status, body: testCase.body.encoded)])
+            let client = testClient(stub)
+
+            let calls = testCase.repeat ?? 1
+            for turn in 1...calls {
+                let turned = "\(label) (call \(turn) of \(calls))"
+                let wire: JSONValue
+                if let raises = testCase.expect.raises {
+                    let failure = await #expect(throws: InternetDataError.self, "\(turned): must raise") {
+                        _ = try await call(client)
                     }
+                    guard let error = failure else {
+                        continue
+                    }
+                    Self.expect(error, raises, turned)
+                    guard let result = error.result else {
+                        Issue.record("\(turned): the error carries no result")
+                        continue
+                    }
+                    wire = result.wire
+                } else {
+                    wire = try await call(client)
                 }
+                Self.expect(wire, testCase.body.normalized, testCase.expect.shape, turned)
+            }
+            await #expect(
+                stub.callCount == (testCase.expect.httpRequests ?? calls),
+                "\(label): requests that reached the stub",
+            )
+        }
+    }
+
+    /// An error as the corpus's `raises` names it.
+    static func expect(_ error: InternetDataError, _ raises: Corpus.Raises, _ label: String) {
+        #expect(error.kind.rawValue == raises.kind, "\(label): kind")
+        #expect(error.isRetryable == raises.retryable, "\(label): retryable")
+        #expect(error.status == raises.status, "\(label): status")
+        #expect(error.message == raises.message, "\(label): message")
+    }
+
+    /// An answer's wire form against what was served and the shape the case names.
+    static func expect(_ wire: JSONValue, _ served: JSONValue, _ shape: Corpus.Shape, _ label: String) {
+        #expect(wire == served, "\(label): the answer is not what was served")
+        for (name, want) in shape.present {
+            #expect(wire[name] == want.normalized, "\(label): \(name)")
+        }
+        for name in shape.objects ?? [] {
+            switch wire[name] {
+            case .object?, .array?:
+                continue
+            default:
+                Issue.record("\(label): \(name) must be present")
             }
         }
+        for name in shape.empty ?? [] {
+            #expect(wire[name] == .object([:]) || wire[name] == .array([]), "\(label): \(name) must be empty")
+        }
+        for name in shape.absent ?? [] {
+            #expect(wire[name] == nil, "\(label): \(name) must be ABSENT, not false or empty")
+        }
+        for (object, names) in shape.absentIn ?? [:] {
+            for name in names {
+                #expect(wire[object]?[name] == nil, "\(label): \(object).\(name) must be ABSENT")
+            }
+        }
+    }
+
+    // A batch entry past the cap is that entry's quota_exceeded, carrying its answer, and
+    // the batch returns; a second batch within the minute raises it from the cache.
+    @Test(
+        "a capped batch entry raises as that entry, fresh and from the cache",
+        arguments: ["a-capped-entry-raises-and-the-batch-returns", "a-capped-entry-cache-hit-raises-again"],
+    )
+    func cappedEntryRaisesAndTheBatchReturns(_ name: String) async throws {
+        let testCase = corpus.batchCase(name)
+        let served = testCase.serve ?? [:]
+        #expect(!served.isEmpty, "\(name): serves nothing")
+        let usual = testCase.input.filter { served[$0] == nil }
+        var routes = StubTransport.answers(for: usual)
+        for (ip, body) in served {
+            routes[ip] = .init(status: 200, body: body.encoded)
+        }
+        let stub = StubTransport(routes)
+        let client = testClient(stub)
+
+        let turns = testCase.repeat ?? 1
+        for turn in 1...turns {
+            let label = "\(name) (batch \(turn) of \(turns))"
+            let results = try await client.lookupBatch(testCase.input)
+
+            #expect(results.keys == testCase.expect.keys, "\(label): the batch returns every key")
+            let errorKeys = testCase.expect.errorKeys ?? []
+            #expect(!errorKeys.isEmpty && testCase.expect.errorRaises != nil, "\(label): expects no raise")
+            for ip in testCase.input {
+                guard errorKeys.contains(ip) else {
+                    #expect(try results[ip]?.get().ip == ip, "\(label): \(ip) is answered")
+                    continue
+                }
+                guard case .failure(let error) = results[ip] else {
+                    Issue.record("\(label): \(ip) must be its own error, not an answer")
+                    continue
+                }
+                #expect(error.kind.rawValue == testCase.expect.errorKinds?[ip], "\(label): \(ip)")
+                guard let raises = testCase.expect.errorRaises?[ip] else {
+                    Issue.record("\(label): the corpus names no error for \(ip)")
+                    continue
+                }
+                Self.expect(error, raises, "\(label): \(ip)")
+                guard case .lookup(let answer)? = error.result else {
+                    Issue.record("\(label): \(ip)'s error carries no lookup answer")
+                    continue
+                }
+                guard let want = testCase.expect.errorResults?[ip], let body = served[ip] else {
+                    Issue.record("\(label): the corpus names no result for \(ip)")
+                    continue
+                }
+                Self.expect(answer.wire, body.normalized, want, "\(label): \(ip)'s result")
+            }
+        }
+        await #expect(stub.callCount == testCase.expect.httpRequests, "\(name): requests that reached the stub")
     }
 
     // Classification is by RANGE, so a 404 or a 422 is a client error and is never
@@ -346,8 +408,9 @@ struct ConformanceTests {
         )
         names.formUnion(corpus.bogonResponse.answer.objectValue.keys)
         for testCase in corpus.lookup {
-            let members = testCase.expect.present.keys.map { $0 } + testCase.expect.objects
-                + testCase.expect.empty + testCase.expect.absent
+            let shape = testCase.expect.shape
+            let members = shape.present.keys.map { $0 } + (shape.objects ?? []) + (shape.empty ?? [])
+                + (shape.absent ?? [])
             for name in members {
                 switch testCase.call {
                 case "lookupAsn":
@@ -608,28 +671,6 @@ extension ConformanceTests {
             case .database: _ = try await client.database.metadata(id: "bogon_ip_v1")
             }
         }
-    }
-
-    /// A served address answer as this library reads it: a held flag it does not
-    /// carry is false, the AS's type it does not carry is empty, and a `company` or
-    /// `abuse` it does not carry is the empty object.
-    static func readingHeldMembers(_ served: JSONValue) -> JSONValue {
-        guard case .object(var members) = served else {
-            return served
-        }
-        for name in heldFlags where members[name] == nil {
-            members[name] = .bool(false)
-        }
-        for (name, empty) in heldObjects where members[name] == nil {
-            members[name] = .object(empty)
-        }
-        if case .object(var asn)? = members["asn"] {
-            for name in heldInAsn where asn[name] == nil {
-                asn[name] = .string("")
-            }
-            members["asn"] = .object(asn)
-        }
-        return .object(members)
     }
 
     /// Where a lookup case is served from, and the call that reads it back, or

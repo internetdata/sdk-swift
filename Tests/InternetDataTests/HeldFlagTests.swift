@@ -3,30 +3,31 @@ import Testing
 
 @testable import InternetData
 
-// The basics stopped carrying eight flags on 2026-11-26, the AS's type on 11-27 and
-// `company` and `abuse` on 11-28. They keep their public types until the next major,
-// so an answer without one reads it empty and one with it reads as served, and what
-// was refused for a present member is refused still.
+// The basics do not carry eight flags, the AS's type, `company` or `abuse`. An answer
+// without one reads it `nil`, never `false`, an empty string or an empty object, and one
+// with it reads as served; what is refused for a present member, a `null` included, is
+// refused still.
 @Suite("The members the basics do not answer")
 struct HeldFlagTests {
-    static let flags: [(String, @Sendable (LookupResult) -> Bool)] = [
+    static let flags: [(String, @Sendable (LookupResult) -> Bool?)] = [
         ("is_bot", { $0.isBot }), ("is_carrier", { $0.isCarrier }), ("is_satellite", { $0.isSatellite }),
         ("is_ssh", { $0.isSsh }), ("is_smtp", { $0.isSmtp }), ("is_web", { $0.isWeb }),
         ("is_dns_resolver", { $0.isDnsResolver }), ("is_bittorrent", { $0.isBittorrent }),
     ]
 
-    @Test("the library holds the same members the conformance runner does")
+    static let objects = ["company", "abuse"]
+
+    @Test("the library refuses a null for the members the tests read as absent")
     func theListsAgree() {
-        #expect(Set(HeldMembers.flags) == Set(ConformanceTests.heldFlags))
-        #expect(Set(Self.flags.map(\.0)) == Set(ConformanceTests.heldFlags))
-        #expect(Set(HeldMembers.objects) == Set(ConformanceTests.heldObjects.keys))
-        #expect(HeldMembers.asnMembers == ConformanceTests.heldInAsn)
+        #expect(Set(HeldMembers.flags) == Set(Self.flags.map(\.0)))
+        #expect(Set(HeldMembers.objects) == Set(Self.objects))
+        #expect(HeldMembers.asnMembers == ["type"])
     }
 
-    @Test("an answer without them reads each false and the rows behind them nil, on every lookup")
-    func absentReadsFalse() async throws {
+    @Test("an answer without them reads each nil, never false, on every lookup")
+    func absentReadsAbsent() async throws {
         let answer = StubTransport.answer(for: "1.1.1.1")
-        for name in ConformanceTests.heldFlags + Array(ConformanceTests.heldObjects.keys) {
+        for name in Self.flags.map(\.0) + Self.objects {
             #expect(answer[name] == nil, "\(name) is in the stub's answer of the basics")
         }
         let stub = StubTransport([
@@ -41,7 +42,7 @@ struct HeldFlagTests {
         ]
         for result in results {
             for (name, read) in Self.flags {
-                #expect(read(result) == false, "\(name) of \(result.ip)")
+                #expect(read(result) == nil, "\(name) of \(result.ip) is absent, not false")
             }
             #expect(result.bot == nil && result.carrier == nil && result.satellite == nil)
             #expect(result.ssh == nil && result.smtp == nil && result.web == nil)
@@ -50,10 +51,10 @@ struct HeldFlagTests {
         }
     }
 
-    // An absent company reads no name and no domain, and its paid members stay nil: "not in
-    // your plan", never "checked, and none".
-    @Test("an answer without company or abuse reads each empty, its other members nil, on every lookup")
-    func absentObjectsReadEmpty() async throws {
+    // An absent company or abuse is nil: "not in this answer", never an object that says "checked,
+    // and none".
+    @Test("an answer without company or abuse reads each nil, on every lookup")
+    func absentObjectsReadAbsent() async throws {
         let answer = StubTransport.answer(for: "1.1.1.1")
         let stub = StubTransport([
             "1.1.1.1": .json(answer), "myip": .json(answer),
@@ -66,20 +67,13 @@ struct HeldFlagTests {
             try await client.lookup("1.1.1.1"), try await client.myIP(), try #require(batch["8.8.8.8"]).get(),
         ]
         for result in results {
-            #expect(result.company == Company(name: "", domain: "", type: nil, country: nil), "\(result.ip)")
-            #expect(
-                result.abuse
-                    == AbuseContact(
-                        email: "", name: nil, phone: nil, address: nil, country: nil, network: nil,
-                        validated: nil, unvalidatedSince: nil,
-                    ),
-                "\(result.ip)",
-            )
+            #expect(result.company == nil, "\(result.ip)")
+            #expect(result.abuse == nil, "\(result.ip)")
             #expect(result.hostname == "", "a member the basics carry reads as served")
         }
     }
 
-    @Test("a company or abuse served beside its absent neighbor reads as served, and the neighbor stays empty")
+    @Test("a company or abuse served beside its absent neighbor reads as served, and the neighbor stays nil")
     func eachObjectReadsAsServedAlone() async throws {
         var company = StubTransport.answer(for: "1.1.1.1")
         company["company"] = ["name": "M247", "domain": "m247.ro", "type": "hosting", "country": "RO"]
@@ -93,10 +87,10 @@ struct HeldFlagTests {
 
         let first = try await client.lookup("1.1.1.1")
         #expect(first.company == Company(name: "M247", domain: "m247.ro", type: "hosting", country: "RO"))
-        #expect(first.abuse.email == "" && first.abuse.name == nil && first.abuse.validated == nil)
+        #expect(first.abuse == nil)
 
         let second = try await client.lookup("1.1.1.2")
-        #expect(second.company.name == "" && second.company.domain == "" && second.company.type == nil)
+        #expect(second.company == nil)
         #expect(
             second.abuse
                 == AbuseContact(
@@ -164,7 +158,7 @@ struct HeldFlagTests {
 
                 #expect(read(result) == served, "\(name) served \(served)")
                 for (other, readOther) in Self.flags where other != name {
-                    #expect(readOther(result) == false, "\(other) beside \(name) served \(served)")
+                    #expect(readOther(result) == nil, "\(other) beside \(name) served \(served)")
                 }
             }
         }
@@ -228,15 +222,15 @@ struct HeldFlagTests {
         await #expect(stub.callCount == 3)
     }
 
-    // The shared AS object answers `type` on a paid plan or a free key's full answers since spec 2026.11.26.
-    @Test("an AS without its type reads it empty, and one served as a number or null is refused")
-    func asnTypeIsHeldAsString() async throws {
+    // The shared AS object answers `type` on a paid plan or a free key's full answers.
+    @Test("an AS without its type reads it nil, and one served as a number or null is refused")
+    func asnTypeIsAbsentWhenNotServed() async throws {
         var answer = StubTransport.answer(for: "1.1.1.1")
         var asn = try #require(answer["asn"] as? [String: Any])
         asn["type"] = nil
         answer["asn"] = asn
         let result = try await Self.client(StubTransport(["1.1.1.1": .json(answer)])).lookup("1.1.1.1")
-        #expect(result.asn.type == "")
+        #expect(result.asn.type == nil)
         #expect(result.asn.name == "M247 Europe SRL")
 
         let served: [(String, Any)] = [("3", 3), ("null", NSNull())]

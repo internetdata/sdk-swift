@@ -210,9 +210,7 @@ struct ErrorMiddleware: ClientMiddleware {
 
 /// The members the spec stopped requiring because the basics leave them out: the eight
 /// flags (2026.11.26), `asn.type` (2026.11.27), and `company` and `abuse` (2026.11.28).
-/// Their public type stays as it was until the next major, so an answer without one
-/// reads empty: a flag `false`, the AS's type `""`, and an absent `company` or `abuse`
-/// an empty ``Company`` or ``AbuseContact`` (``LookupResult``).
+/// An answer without one reads it `nil` (``LookupResult``).
 ///
 /// The generated optional reads a served `null` as absent, where the spec's required
 /// member refused it, so a `null` is refused here, ahead of the generated decoder. A

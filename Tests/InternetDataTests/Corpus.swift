@@ -73,29 +73,65 @@ struct Corpus: Decodable, Sendable {
         let answer: JSONValue
     }
 
-    /// One served answer and what each member must read as: `present` with its
-    /// value, `objects` there, `empty` there and empty, and `absent`, or absent
-    /// inside a shared object (`absentIn`), never read as false or zero.
+    /// What a capped answer's call raises, and what a batch entry's error is.
+    struct Raises: Decodable, Sendable {
+        let kind: String
+        let retryable: Bool
+        let status: Int
+        let message: String
+    }
+
+    /// What each member of an answer must read as: `present` with its value,
+    /// `objects` there, `empty` there and empty, and `absent`, or absent inside a
+    /// shared object (`absentIn`), never read as false, empty or zero. A batch
+    /// entry's `errorResults` names `present` alone.
+    struct Shape: Decodable, Sendable {
+        let present: [String: JSONValue]
+        let objects: [String]?
+        let empty: [String]?
+        let absent: [String]?
+        let absentIn: [String: [String]]?
+    }
+
+    /// One served answer and what it reads as. An answer with `cap_reached` true
+    /// raises: `raises` is the error, and the shape is the error's `result`; a
+    /// `repeat`ed case calls N times, each raising, and `httpRequests` counts what
+    /// reached the stub.
     struct LookupCase: Decodable, Sendable {
         let name: String
         let call: String
         let target: JSONValue
         let status: Int
         let body: JSONValue
+        let `repeat`: Int?
         let expect: Expect
 
         struct Expect: Decodable, Sendable {
-            let present: [String: JSONValue]
-            let objects: [String]
-            let empty: [String]
-            let absent: [String]
-            let absentIn: [String: [String]]?
+            let raises: Raises?
+            let httpRequests: Int?
+            /// The answer's shape: the case's own members, or under `result` for
+            /// a call that raises.
+            let shape: Shape
+
+            private enum CodingKeys: String, CodingKey {
+                case raises, result, httpRequests
+            }
+
+            init(from decoder: any Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                raises = try container.decodeIfPresent(Raises.self, forKey: .raises)
+                httpRequests = try container.decodeIfPresent(Int.self, forKey: .httpRequests)
+                shape = container.contains(.result)
+                    ? try container.decode(Shape.self, forKey: .result) : try Shape(from: decoder)
+            }
         }
     }
 
     struct BatchCase: Decodable, Sendable {
         let name: String
         let input: [String]
+        /// The body the stub serves as an address's entry, where it is not the usual answer.
+        let serve: [String: JSONValue]?
         let `repeat`: Int?
         let expect: Expect
 
@@ -106,6 +142,8 @@ struct Corpus: Decodable, Sendable {
             let errorKeys: [String]?
             let keyCount: Int?
             let errorKinds: [String: String]?
+            let errorRaises: [String: Raises]?
+            let errorResults: [String: Shape]?
         }
     }
 
@@ -245,17 +283,15 @@ extension LookupResult {
     var wire: JSONValue {
         var fields: [String: JSONValue] = [
             "ip": .string(ip), "is_bogon": .bool(isBogon), "is_tor": .bool(isTor),
-            "is_relay": .bool(isRelay), "is_bot": .bool(isBot), "is_anycast": .bool(isAnycast), "is_carrier": .bool(isCarrier),
-            "is_satellite": .bool(isSatellite), "is_ssh": .bool(isSsh), "is_smtp": .bool(isSmtp),
-            "is_web": .bool(isWeb), "is_dns_resolver": .bool(isDnsResolver),
-            "is_bittorrent": .bool(isBittorrent), "tor": tor.wire, "relay": relay.wire,
-            "location": location.wire, "asn": asn.wire, "company": company.wire,
-            "hostname": .string(hostname), "abuse": abuse.wire,
+            "is_relay": .bool(isRelay), "is_anycast": .bool(isAnycast), "tor": tor.wire, "relay": relay.wire,
+            "location": location.wire, "asn": asn.wire, "hostname": .string(hostname),
         ]
         let flags: [String: Bool?] = [
             "is_vpn": isVpn, "is_resproxy": isResproxy, "is_dcproxy": isDcproxy,
             "is_mobproxy": isMobproxy, "is_pubproxy": isPubproxy, "is_hosting": isHosting,
-            "is_cdn": isCdn, "trial_expired": trialExpired, "cap_reached": capReached,
+            "is_cdn": isCdn, "is_bot": isBot, "is_carrier": isCarrier, "is_satellite": isSatellite,
+            "is_ssh": isSsh, "is_smtp": isSmtp, "is_web": isWeb, "is_dns_resolver": isDnsResolver,
+            "is_bittorrent": isBittorrent, "cap_reached": capReached,
         ]
         for case (let name, let flag?) in flags {
             fields[name] = .bool(flag)
@@ -266,7 +302,8 @@ extension LookupResult {
             "cdn": cdn?.wire, "bot": bot?.wire, "carrier": carrier?.wire, "satellite": satellite?.wire, "ssh": ssh?.wire,
             "smtp": smtp?.wire, "web": web.map { .array($0.map(\.wire)) },
             "dns_resolver": dnsResolver?.wire, "bittorrent": bittorrent?.wire, "whois": whois?.wire,
-            "rwhois": rwhois?.wire, "hosted_domains": hostedDomains?.wire,
+            "rwhois": rwhois?.wire, "hosted_domains": hostedDomains?.wire, "company": company?.wire,
+            "abuse": abuse?.wire,
             "user_agent": userAgent.map {
                 .object(["agent": .string($0.agent), "kind": .string($0.kind), "verdict": .string($0.verdict.rawValue)])
             },
@@ -318,9 +355,19 @@ extension AsnLookupResult {
             hosted.domains.map { members["domains"] = .array($0.map { .string($0) }) }
             fields["hosted_domains"] = .object(members)
         }
-        trialExpired.map { fields["trial_expired"] = .bool($0) }
         capReached.map { fields["cap_reached"] = .bool($0) }
         return JSONValue.object(fields).normalized
+    }
+}
+
+extension CappedAnswer {
+    /// The answer an error carries, as the wire names it.
+    var wire: JSONValue {
+        switch self {
+        case .lookup(let answer): answer.wire
+        case .asn(let answer): answer.wire
+        case .domain(let answer): answer.wire
+        }
     }
 }
 
@@ -403,7 +450,6 @@ extension DomainLookupResult {
         }
         redirects.map { fields["redirects"] = counted($0.total, $0.domains) }
         backlinks.map { fields["backlinks"] = counted($0.total, $0.domains) }
-        trialExpired.map { fields["trial_expired"] = .bool($0) }
         capReached.map { fields["cap_reached"] = .bool($0) }
         return JSONValue.object(fields).normalized
     }
@@ -554,7 +600,7 @@ extension Location {
 extension Asn {
     var wire: JSONValue {
         object([
-            "asn": .int(asn), "name": .string(name), "domain": .string(domain), "type": .string(type),
+            "asn": .int(asn), "name": .string(name), "domain": .string(domain), "type": type.map { .string($0) },
             "prefix": .string(prefix), "country": country.map { .string($0) },
             "rpki_status": rpkiStatus.map { .string($0) },
         ])

@@ -114,6 +114,12 @@ public struct InternetDataClient: Sendable {
     /// ``lookupDomain(_:retries:timeout:)``, since this call refuses one as
     /// ``InternetDataErrorKind/badRequest`` before sending anything.
     ///
+    /// An answer with ``LookupResult/capReached`` true, fresh or from the cache,
+    /// throws ``InternetDataErrorKind/quotaExceeded``: the organization's lookups
+    /// with every field are used up. It is never retried, status 200, and the answer
+    /// with the basics is the error's ``InternetDataError/result``. No option turns
+    /// that off; catch the error to carry on.
+    ///
     /// - Parameters:
     ///   - retries: Overrides the client's retry count for this call.
     ///   - timeout: Overrides the client's ``Options/timeout`` for this call, in
@@ -159,6 +165,7 @@ public struct InternetDataClient: Sendable {
         let userAgent = agent(userAgent)
         guard let cache else {
             return try await fetch(ip, userAgent: userAgent, retries: retries, timeout: timeout)
+                .raisingWhenCapped()
         }
         // Concurrent misses for one address and agent share one request: the first
         // leads it and the rest wait for its landing, a batch's included.
@@ -166,7 +173,7 @@ public struct InternetDataClient: Sendable {
         while true {
             switch await cache.claim(key) {
             case .hit(let hit):
-                return hit
+                return try hit.raisingWhenCapped()
             case .lead(let flight):
                 let result: LookupResult
                 do {
@@ -175,12 +182,14 @@ public struct InternetDataClient: Sendable {
                     await cache.land(key, flight, Self.landing(for: error))
                     throw error
                 }
+                // Landed whole, a capped answer included, so it is cached and every
+                // waiter and later hit raises it again.
                 await cache.land(key, flight, .served(result))
-                return result
+                return try result.raisingWhenCapped()
             case .wait(let ticket):
                 switch await cache.collect(ticket) {
                 case .served(let result):
-                    return result
+                    return try result.raisingWhenCapped()
                 case .failed(let error):
                     throw error
                 case .abandoned:
@@ -224,6 +233,9 @@ public struct InternetDataClient: Sendable {
     /// address this is IS the question: a machine that moves between networks
     /// would otherwise be told where it used to be.
     ///
+    /// An answer with ``LookupResult/capReached`` true throws
+    /// ``InternetDataErrorKind/quotaExceeded``, as ``lookup(_:retries:timeout:)``'s does.
+    ///
     /// - Parameters:
     ///   - retries: Overrides the client's retry count for this call.
     ///   - timeout: Bounds each attempt, as on ``lookup(_:retries:timeout:)``.
@@ -241,6 +253,8 @@ public struct InternetDataClient: Sendable {
             try checkRetries(retries)
         }
         let userAgent = agent(userAgent)
+        // Raised outside the retry loop and the deadline: a capped answer is read
+        // once and never sent again.
         return try await withRetry(retries ?? self.retries) {
             try await withDeadline(timeout ?? self.timeout) {
                 let output = try await api.lookupMyIp(query: .init(userAgent: userAgent))
@@ -252,13 +266,16 @@ public struct InternetDataClient: Sendable {
                 return try LookupResult(ok.body.json)
             }
         }
+        .raisingWhenCapped()
     }
 
     /// Look one autonomous system up: its registration on every plan, and on a
     /// paid one its ASN Whois record and the prefixes it announces.
     ///
     /// Sent as given and never cached; an AS no database knows answers its
-    /// number with empty values.
+    /// number with empty values. An answer with ``AsnLookupResult/capReached`` true
+    /// throws ``InternetDataErrorKind/quotaExceeded``, as ``lookup(_:retries:timeout:)``'s
+    /// does, carrying the answer as ``CappedAnswer/asn(_:)``.
     ///
     /// - Parameters:
     ///   - retries: Overrides the client's retry count for this call.
@@ -280,6 +297,7 @@ public struct InternetDataClient: Sendable {
                 return try AsnLookupResult(ok.body.json)
             }
         }
+        .raisingWhenCapped()
     }
 
     /// Look one domain up: whether it is registered and which DNS record types it
@@ -288,7 +306,10 @@ public struct InternetDataClient: Sendable {
     ///
     /// Sent as given, escaped for the path, and never cached. The API reads an
     /// internationalized name and answers under its punycode spelling, and
-    /// refuses what it cannot read as a domain as a bad request.
+    /// refuses what it cannot read as a domain as a bad request. An answer with
+    /// ``DomainLookupResult/capReached`` true throws ``InternetDataErrorKind/quotaExceeded``,
+    /// as ``lookup(_:retries:timeout:)``'s does, carrying the answer as
+    /// ``CappedAnswer/domain(_:)``.
     ///
     /// - Parameters:
     ///   - retries: Overrides the client's retry count for this call.
@@ -310,6 +331,7 @@ public struct InternetDataClient: Sendable {
                 return try DomainLookupResult(ok.body.json)
             }
         }
+        .raisingWhenCapped()
     }
 
     /// What this client's key is entitled to, and how much of it has been used.
@@ -364,7 +386,9 @@ public struct InternetDataClient: Sendable {
     /// error as its value, so one bad entry cannot lose the rest of the answers:
     /// the API reports a per-entry failure with the status the single lookup
     /// would have answered, and a chunk that fails as a whole marks every
-    /// address in it. The batch endpoint needs a paid plan: without a key every
+    /// address in it. An entry answered with ``LookupResult/capReached`` true, fresh
+    /// or from the cache, is its own ``InternetDataErrorKind/quotaExceeded``, carrying
+    /// the answer as ``InternetDataError/result``, as a lookup's is. The batch endpoint needs a paid plan: without a key every
     /// address in a request of two or more carries an unauthorized error, and a
     /// free-plan key's request of two or more a bad request (HTTP 402). A
     /// request of one address is answered as its lookup would be.
@@ -445,7 +469,7 @@ public struct InternetDataClient: Sendable {
             for ip in served {
                 switch claims[ResultCache.key(ip, agents[ip])] {
                 case .hit(let hit):
-                    outcomes[ip] = .success(hit)
+                    outcomes[ip] = BatchResults.outcome(of: hit)
                 case .lead(let flight):
                     led[ip] = flight
                     pending.append(ip)
@@ -522,7 +546,13 @@ public struct InternetDataClient: Sendable {
                 case .success(let result):
                     await cache.land(key, flight, .served(result))
                 case .failure(let error):
-                    await cache.land(key, flight, .failed(error))
+                    // A capped entry is a failure to its caller and an answer to the
+                    // cache: held whole, so the next batch raises it again.
+                    if case .lookup(let capped)? = error.result {
+                        await cache.land(key, flight, .served(capped))
+                    } else {
+                        await cache.land(key, flight, .failed(error))
+                    }
                 }
             }
             return answers
@@ -594,7 +624,7 @@ public struct InternetDataClient: Sendable {
                     answers[ip] = .failure(.unreadable("the entry for \(ip)", status: status))
                     continue
                 }
-                answers[ip] = .success(answer)
+                answers[ip] = BatchResults.outcome(of: answer)
             } else if let entry = envelope.errors?[ip] {
                 guard let failed = entry.value else {
                     answers[ip] = .failure(.unreadable("the error for \(ip)", status: status))
@@ -646,7 +676,7 @@ public struct InternetDataClient: Sendable {
         }
         switch await cache.collect(ticket) {
         case .served(let result):
-            return .success(result)
+            return BatchResults.outcome(of: result)
         case .failed(let error):
             return .failure(InternetDataError.wrapping(error))
         case .cancelled:
