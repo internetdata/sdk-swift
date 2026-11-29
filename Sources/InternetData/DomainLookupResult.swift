@@ -12,41 +12,42 @@ public struct DomainLookupResult: Sendable, Hashable {
     public let domain: String
     /// In Domain List: a registered domain.
     public let isRegistered: Bool
-    /// In Disposable Domain. On a paid plan or the trial.
+    /// In Disposable Domain. On a paid plan or a free key's full answers.
     public let isDisposable: Bool?
     public let hasA: Bool
     public let hasAaaa: Bool
     public let hasMx: Bool
     public let hasNs: Bool
     public let hasCname: Bool
-    /// Its records in Domain DNS, up to 100 a type. On a paid plan or the trial.
+    /// Its records in Domain DNS, up to 100 a type. On a paid plan or a free key's full answers.
     public let dns: DomainDns?
     /// The network announcing each address in `dns.a` and then `dns.aaaa`, from
-    /// IP ASN; empty where it resolves to none. On a paid plan or the trial.
+    /// IP ASN; empty where it resolves to none. On a paid plan or a free key's full answers.
     public let hosting: [DomainHost]?
     /// The other registered domains on its first IPv4 address, from IP Hosted
-    /// Domains. On a paid plan or the trial.
+    /// Domains. On a paid plan or a free key's full answers.
     public let cohostedDomains: CohostedDomains?
     /// The organization's IP ranges, from Domain IP Ranges. On a paid plan
-    /// or the trial.
+    /// or a free key's full answers.
     public let ipRanges: DomainIpRanges?
     /// Disposable Domain's row, empty when `isDisposable` is false. On a paid plan
-    /// or the trial.
+    /// or a free key's full answers.
     public let disposable: DisposableDetail?
-    /// What our crawl last read of its own home page. On a paid plan or the trial.
+    /// What our crawl last read of its own home page. On a paid plan or a free key's full answers.
     public let web: DomainWeb?
     /// The registered domains whose home page redirects to it. On a paid plan
-    /// or the trial.
+    /// or a free key's full answers.
     public let redirects: DomainRedirects?
     /// The registered domains whose home page links to it. On a paid plan
-    /// or the trial.
+    /// or a free key's full answers.
     public let backlinks: DomainBacklinks?
     /// On answers to a key on the free plan only: `false` while its organization's
-    /// trial of every field lasts, `true` once the answer has Unlimited's.
+    /// lookups of the UTC day answer every field, `true` once those are used up and
+    /// the answer has the basics.
     public let trialExpired: Bool?
     /// On answers to a key on a paid plan only: `false` while the answer has every
     /// field, `true` once its organization's overage cap is reached and the answer has
-    /// Unlimited's. Lookups answered past the cap are not billed.
+    /// the basics. Lookups answered past the cap are not billed.
     public let capReached: Bool?
 }
 

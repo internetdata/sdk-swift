@@ -30,7 +30,7 @@ Requires Swift 6.1 or newer, and macOS 13, iOS 16, tvOS 16, watchOS 9 or visionO
 
 ## Usage
 
-**No API key needed to start.** Unlimited, the free plan, answers the address's country, its AS, who uses it, its reverse DNS name and abuse contact, and the Tor, relay and anycast flags, with no daily or monthly cap.
+**No API key needed to try it.** A lookup without one answers the basics: the address's country, its AS, its reverse DNS name, and the Tor, relay and anycast flags. The address's company and its abuse contact are not in the basics: they are a free key's full answers' or a paid plan's. A free key answers more ([below](#with-an-api-key)).
 
 ```swift
 import InternetData
@@ -45,7 +45,7 @@ print(result.isTor)              // false
 
 ### With an API key
 
-A paid plan answers every field: the VPN, proxy, hosting and CDN flags and the provider and confidence behind each, the bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the rows behind them, including whose bot uses the address and whether its operator vouches for it, whether a request's user agent is borne out by its address ([below](#a-visitors-user-agent)), the city and the coordinates, the Whois records, and the hosted domains, a count and the 10 most popular. Its quotas differ only in how many lookups they include, and a free account tries every field. Create a key in the [console](https://app.internetdata.io), then pass it in:
+A paid plan answers every field: who uses the address and its abuse contact, the VPN, proxy, hosting and CDN flags and the provider and confidence behind each, the bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the rows behind them, including whose bot uses the address and whether its operator vouches for it, whether a request's user agent is borne out by its address ([below](#a-visitors-user-agent)), the city and the coordinates, the Whois records, and the hosted domains, a count and the 10 most popular. Its quotas differ only in how many lookups they include. A free key answers every field on its organization's first lookups each UTC day, then the basics. Create a key in the [console](https://app.internetdata.io), then pass it in:
 
 ```swift
 let client = InternetDataClient(apiKey: ProcessInfo.processInfo.environment["INTERNETDATA_API_KEY"]!)
@@ -90,7 +90,7 @@ if let ua = result.userAgent {
 let results = try await client.lookupBatch(ips, userAgents: ["66.249.66.1": googlebotHeader])
 ```
 
-An answer is cached per address and user agent, so the same address with another agent, or with none, is a request of its own. An empty user agent is none, and one longer than 1024 characters is sent and cut there by the API. A private or reserved address is answered locally and carries no `userAgent`. Unlimited's answer never carries it.
+An answer is cached per address and user agent, so the same address with another agent, or with none, is a request of its own. An empty user agent is none, and one longer than 1024 characters is sent and cut there by the API. A private or reserved address is answered locally and carries no `userAgent`. An answer with only the basics never carries it.
 
 ### An AS or a domain
 
@@ -115,7 +115,7 @@ print(acct.usage.requests)    // 580
 print(acct.usage.windowEnd)   // when the allowance resets
 ```
 
-Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against its trial on the free plan; it is the same number a lookup is gated on. `hardLimit` is `nil` on an uncapped plan, which is not the same as zero.
+Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against the UTC day on the free plan; it is the same number a lookup is gated on. `hardLimit` is `nil` on an uncapped plan, which is not the same as zero.
 
 ### Batch lookup
 
@@ -163,7 +163,7 @@ let client = InternetDataClient(options: .init(cache: .init(maxEntries: 50_000, 
 let clientNoCache = InternetDataClient(options: .init(cache: nil))
 ```
 
-An answer with `trialExpired` or `capReached` true is cached for a minute at most, so a renewed trial or a raised cap reaches you within a minute.
+An answer with `trialExpired` or `capReached` true is cached for a minute at most, so the next day's full answers or a raised cap reach you within a minute.
 
 ### Private and reserved addresses
 
@@ -204,7 +204,7 @@ do {
 
 `kind` is one of `badRequest`, `unauthorized`, `forbidden`, `rateLimited`, `quotaExceeded`, `serverError` or `network`. A database call's `message` is the API's `rc`, such as `NOT_LICENSED`.
 
-Note that `rateLimited` and `quotaExceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, so retrying later works; but one without it is `quotaExceeded`. The library retries rate limits for you, waiting as long as the API asks, but never `quotaExceeded`. The API itself always sends `Retry-After` with a 429, so that one comes from something in between, such as a proxy; a paid key past its overage cap gets `capReached` instead.
+Note that `rateLimited` and `quotaExceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, so retrying later works; but one without it is `quotaExceeded`, such as when the day's lookups without a key from your address are used up and a free key answers more. The library retries rate limits for you, waiting as long as the API asks, but never `quotaExceeded`. A paid key past its overage cap gets `capReached` instead.
 
 Each attempt is abandoned after 30 seconds by default (`timeout` on the options), which fails as a retryable `network` error. A download is timed only until object storage starts answering, so a large file is never cut off. One call can set its own, longer or shorter - `lookup`, `myIP`, `lookupASN`, `lookupDomain`, `myEntitlement`, a batch, every `oauth` method, and every `client.database` call but the transfers:
 
@@ -375,13 +375,14 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-Unlimited leaves out `isVpn`, the proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the detail behind them, the Whois records and the paid members inside `location`, `asn`, `company` and `abuse`, such as `location.city`; a free-plan key's answer carries `trialExpired`, true once its trial is spent. A paid key's carries `capReached`, true once its organization's overage cap is reached, when the answer has Unlimited's fields and isn't billed. Every member a plan can leave out is `Optional`, where `nil` means "not in your plan" rather than "checked, and no". The exception is the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`: they stay `Bool` and read `false` on Unlimited, and the detail object behind each (`bot`, `carrier`, ...) is `nil` there.
+The basics leave out `isVpn`, the proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the detail behind them, the company and the abuse contact, the Whois records and the paid members inside `location` and `asn`, such as `location.city`; a free key's answer carries `trialExpired`, true once its organization's full answers for the UTC day are used and the answer has the basics. A paid key's carries `capReached`, true once its organization's overage cap is reached, when the answer has the basics and isn't billed. Every member a plan can leave out is `Optional`, where `nil` means "not in your plan" rather than "checked, and no". These keep their types and read empty when the answer leaves them out: the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent` stay `Bool` and read `false`, and the detail object behind each (`bot`, `carrier`, ...) is `nil`; `asn.type` stays a `String` and reads `""`; `company` and `abuse` stay a `Company` and an `AbuseContact` and read empty, a `name` and `domain` or an `email` of `""` with every other member `nil`. One the answer carries reads as served.
 
 ```swift
 result.isHosting ?? false   // when you only want the flag
-result.isHosting == nil     // on Unlimited: not in your plan
+result.isHosting == nil     // in the basics: not in your plan
 result.location.city == nil // the same, inside a shared object
-result.trialExpired == true // a free-plan key's trial is spent
+result.company.name.isEmpty // no company in the answer, as in the basics
+result.trialExpired == true // a free key's full answers for the day are used
 result.capReached == true   // a paid key is past its overage cap
 ```
 

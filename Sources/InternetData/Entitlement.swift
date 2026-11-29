@@ -30,7 +30,7 @@ public struct Entitlement: Sendable, Hashable {
         /// renamed or reused: `free` for the free plan, or a paid plan's key.
         /// Compare against it, and show ``name``.
         public let key: String
-        /// The plan's name as the site and console show it: `Unlimited` for the
+        /// The plan's name as the site and console show it: `Free` for the
         /// free plan. Show this rather than a name built from ``key``.
         public let name: String
         /// The field tier, which decides how much of a lookup answer comes back.
@@ -68,11 +68,11 @@ public struct Entitlement: Sendable, Hashable {
         /// of an uncapped paid plan and is not the same as zero. Above the
         /// quota and below this, requests are served and billed as overage.
         public let hardLimit: Int64?
-        /// When the current allowance period began. On the free plan, when its
-        /// trial began, or now before a first lookup starts it.
+        /// When the current allowance period began. On the free plan, the start of
+        /// the UTC day.
         public let windowStart: Date
-        /// When the allowance next resets. On the free plan, when its trial ends,
-        /// which it does once.
+        /// When the allowance next resets. On the free plan, the start of the next
+        /// UTC day.
         public let windowEnd: Date
     }
 }
