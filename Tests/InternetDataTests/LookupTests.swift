@@ -259,6 +259,12 @@ struct LookupTests {
             "last_reachable": "2026-06-02", "days_seen": 7, "num_ports": 8, "peak_num_ports": 9, "indexer": false,
             "clients": ["UT", "qB"],
         ]
+        // The stub's answer carries neither, as the basics do; each member a value of its own.
+        body["company"] = ["name": "co", "domain": "co.example", "type": "isp", "country": "AT"]
+        body["abuse"] = [
+            "email": "abuse@co.example", "name": "an", "phone": "+43", "address": "aa", "country": "DE",
+            "network": "10.0.0.0/8", "validated": false, "unvalidated_since": "2026-02-03",
+        ]
         body["whois"] = [
             "id": "i", "name": "n", "org": "o", "country": "c", "status": "s", "source": "r", "domain": "d",
             "abuse_email": "a", "asn": 1,

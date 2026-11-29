@@ -6,7 +6,7 @@
 /// is "not in your plan", `false` is "checked, and no". Write `?? false` when
 /// you only care whether the address is flagged, and compare against `nil` when
 /// the difference matters. The same holds inside a shared object: `location.city`
-/// is `nil` on Unlimited, the free plan.
+/// is `nil` without a paid plan or a free key's full answers.
 ///
 /// A detail object that is present but empty means the flag above it is false,
 /// and Web IP's list is empty when ``isWeb`` is. A populated one always carries
@@ -14,9 +14,13 @@
 ///
 /// The exception is eight flags that stay `Bool`: ``isBot``, ``isCarrier``,
 /// ``isSatellite``, ``isSsh``, ``isSmtp``, ``isWeb``, ``isDnsResolver`` and
-/// ``isBittorrent``. Unlimited does not answer them, and there they read `false`;
+/// ``isBittorrent``. The basics do not answer them, and there they read `false`;
 /// the detail object beside each is `nil` there, which tells that apart from a
 /// plan that checked and found nothing.
+///
+/// ``company`` and ``abuse`` are the same: not in the basics, so an answer
+/// without them reads each as an empty ``Company`` and ``AbuseContact``, whose
+/// optional members are `nil`.
 public struct LookupResult: Sendable, Hashable {
     /// The address that was looked up, as parsed: `::ffff:a.b.c.d` answers as
     /// `a.b.c.d`.
@@ -24,54 +28,55 @@ public struct LookupResult: Sendable, Hashable {
     /// Reserved space, answered from the address alone. A bogon never reaches
     /// the network: the client answers it in the shape the API does.
     public let isBogon: Bool
-    /// In VPN IP: a VPN service's server. On a paid plan or the trial.
+    /// In VPN IP: a VPN service's server. On a paid plan or a free key's full answers.
     public let isVpn: Bool?
     /// In Tor IP: a Tor exit.
     public let isTor: Bool
     /// In Relay IP: an anonymizing relay such as iCloud Private Relay.
     public let isRelay: Bool
-    /// In Residential Proxy IP's 90-day window. On a paid plan or the trial.
+    /// In Residential Proxy IP's 90-day window. On a paid plan or a free key's full answers.
     public let isResproxy: Bool?
-    /// In Datacenter Proxy IP's 90-day window. On a paid plan or the trial.
+    /// In Datacenter Proxy IP's 90-day window. On a paid plan or a free key's full answers.
     public let isDcproxy: Bool?
-    /// In Mobile Proxy IP's 90-day window. On a paid plan or the trial.
+    /// In Mobile Proxy IP's 90-day window. On a paid plan or a free key's full answers.
     public let isMobproxy: Bool?
     /// In Public Proxy IP: a public proxy listens here, or its traffic left
-    /// from here. On a paid plan or the trial.
+    /// from here. On a paid plan or a free key's full answers.
     public let isPubproxy: Bool?
-    /// In Hosting IP: a hosting or cloud network. On a paid plan or the trial.
+    /// In Hosting IP: a hosting or cloud network. On a paid plan or a free key's full answers.
     public let isHosting: Bool?
-    /// In CDN IP: a content delivery network. On a paid plan or the trial.
+    /// In CDN IP: a content delivery network. On a paid plan or a free key's full answers.
     public let isCdn: Bool?
     /// In Bot IP: an automated client's address, such as a search engine's or an
     /// AI company's crawler, an uptime monitor, an internet scanner or a webhook
-    /// sender. ``bot`` says whose. On a paid plan or the trial; `false` on Unlimited.
+    /// sender. ``bot`` says whose. On a paid plan or a free key's full answers; `false`
+    /// without them.
     public let isBot: Bool
     /// In Anycast IP: announced from many places at once.
     public let isAnycast: Bool
-    /// In Carrier IP: a mobile carrier's address space. On a paid plan or the
-    /// trial; `false` on Unlimited.
+    /// In Carrier IP: a mobile carrier's address space. On a paid plan or a free
+    /// key's full answers; `false` without them.
     public let isCarrier: Bool
-    /// In Satellite IP: a satellite operator's address space. On a paid plan or
-    /// the trial; `false` on Unlimited.
+    /// In Satellite IP: a satellite operator's address space. On a paid plan or a
+    /// free key's full answers; `false` without them.
     public let isSatellite: Bool
-    /// In SSH IP: an SSH server answered here. On a paid plan or the trial;
-    /// `false` on Unlimited.
+    /// In SSH IP: an SSH server answered here. On a paid plan or a free key's full
+    /// answers; `false` without them.
     public let isSsh: Bool
-    /// In SMTP IP: a mail server answered here. On a paid plan or the trial;
-    /// `false` on Unlimited.
+    /// In SMTP IP: a mail server answered here. On a paid plan or a free key's full
+    /// answers; `false` without them.
     public let isSmtp: Bool
-    /// In Web IP: a web server answered here on port 80 or 443. On a paid plan or
-    /// the trial; `false` on Unlimited.
+    /// In Web IP: a web server answered here on port 80 or 443. On a paid plan or a
+    /// free key's full answers; `false` without them.
     public let isWeb: Bool
-    /// In DNS Resolver IP: an open DNS resolver answered here. On a paid plan or
-    /// the trial; `false` on Unlimited.
+    /// In DNS Resolver IP: an open DNS resolver answered here. On a paid plan or a
+    /// free key's full answers; `false` without them.
     public let isDnsResolver: Bool
     /// In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a
-    /// paid plan or the trial; `false` on Unlimited.
+    /// paid plan or a free key's full answers; `false` without them.
     public let isBittorrent: Bool
 
-    /// VPN IP's row, empty when `isVpn` is false. On a paid plan or the trial.
+    /// VPN IP's row, empty when `isVpn` is false. On a paid plan or a free key's full answers.
     public let vpn: ClassDetail?
     /// Tor IP's row, empty when `isTor` is false.
     public let tor: ClassDetail
@@ -83,7 +88,7 @@ public struct LookupResult: Sendable, Hashable {
     public let pubproxy: PubproxyDetail?
     public let hosting: ClassDetail?
     public let cdn: ClassDetail?
-    /// Bot IP's row, empty when ``isBot`` is false. On a paid plan or the trial.
+    /// Bot IP's row, empty when ``isBot`` is false. On a paid plan or a free key's full answers.
     public let bot: BotDetail?
     public let carrier: CarrierDetail?
     public let satellite: SatelliteDetail?
@@ -98,25 +103,28 @@ public struct LookupResult: Sendable, Hashable {
     public let location: Location
     /// The network announcing the address. Every answer carries it.
     public let asn: Asn
-    /// Who uses the address. Every answer carries it.
+    /// Who uses the address. On a paid plan or a free key's full answers; empty
+    /// (`name` and `domain` ""), with `type` and `country` `nil`, without them.
     public let company: Company
     /// The name the address's reverse DNS record points to, empty when it has none.
     public let hostname: String
-    /// Where to report abuse from the address. Every answer carries it.
+    /// Where to report abuse from the address. On a paid plan or a free key's full
+    /// answers; empty (`email` ""), with the rest `nil`, without them.
     public let abuse: AbuseContact
     public let whois: Whois?
     public let rwhois: Rwhois?
     public let hostedDomains: HostedDomains?
     /// The agent the lookup's `userAgent` names and whether this address bears
-    /// it out, when one was sent, on a paid plan or the trial. `nil` when none
+    /// it out, when one was sent, on a paid plan or a free key's full answers. `nil` when none
     /// was, and on a bogon, which is answered locally.
     public let userAgent: UserAgentVerdict?
     /// On answers to a key on the free plan only: `false` while its organization's
-    /// trial of every field lasts, `true` once the answer has Unlimited's.
+    /// lookups of the UTC day answer every field, `true` once those are used up and
+    /// the answer has the basics.
     public let trialExpired: Bool?
     /// On answers to a key on a paid plan only: `false` while the answer has every
     /// field, `true` once its organization's overage cap is reached and the answer has
-    /// Unlimited's. Lookups answered past the cap are not billed.
+    /// the basics. Lookups answered past the cap are not billed.
     public let capReached: Bool?
 }
 
@@ -416,7 +424,7 @@ public struct UserAgentVerdict: Sendable, Hashable {
 }
 
 /// Where the address is. The first ten members are on every plan, an empty
-/// string where unknown; the rest are on a paid plan or the trial.
+/// string where unknown; the rest are on a paid plan or a free key's full answers.
 public struct Location: Sendable, Hashable {
     /// The continent code, e.g. `EU`.
     public let continent: String
@@ -463,7 +471,7 @@ public struct Asn: Sendable, Hashable {
     /// The AS operator's own domain.
     public let domain: String
     /// The kind of network it runs, empty where the answer carries none. On a paid
-    /// plan or the trial.
+    /// plan or a free key's full answers.
     public let type: String
     /// The announced prefix covering the address.
     public let prefix: String
@@ -473,19 +481,20 @@ public struct Asn: Sendable, Hashable {
     public let rpkiStatus: String?
 }
 
-/// Who uses the address, from IP Company.
+/// Who uses the address, from IP Company. The basics carry none: ``LookupResult/company``
+/// is empty there, and `type` and `country` are `nil`.
 public struct Company: Sendable, Hashable {
     public let name: String
     public let domain: String
     /// `hosting`, `isp`, `business`, `education` or `government`. On a paid plan
-    /// or the trial.
+    /// or a free key's full answers.
     public let type: String?
-    /// ISO 3166 country code. On a paid plan or the trial.
+    /// ISO 3166 country code. On a paid plan or a free key's full answers.
     public let country: String?
 }
 
-/// Where to report abuse from the address, from IP Abuse Contact. Everything but
-/// `email` is on a paid plan or the trial.
+/// Where to report abuse from the address, from IP Abuse Contact. The basics carry
+/// none: ``LookupResult/abuse`` is empty there, and all but `email` is `nil`.
 public struct AbuseContact: Sendable, Hashable {
     public let email: String
     public let name: String?
@@ -550,8 +559,9 @@ public struct HostedDomains: Sendable, Hashable {
 // The one place a served answer becomes the public shape. Absent-versus-false
 // survives for free: every member the spec does not require is already an
 // Optional, so copying it across cannot collapse `false` into "not in your plan".
-// The eight flags below are the held exception: spec 2026.11.26 made them
-// optional, and their public type stays `Bool` until the next major.
+// The held exceptions: the eight flags (spec 2026.11.26), `asn.type` (2026.11.27) and
+// `company` and `abuse` (2026.11.28) became optional, and their public types stay
+// as they were until the next major, so an answer without one reads it empty.
 extension LookupResult {
     init(_ body: Components.Schemas.LookupResponse) throws {
         self.ip = body.ip
@@ -593,9 +603,9 @@ extension LookupResult {
         self.bittorrent = try body.bittorrent.map { try BitTorrentDetail($0.value1) }
         self.location = Location(body.location)
         self.asn = Asn(body.asn)
-        self.company = Company(body.company)
+        self.company = body.company.map { Company($0) } ?? .absent
         self.hostname = body.hostname
-        self.abuse = AbuseContact(body.abuse)
+        self.abuse = body.abuse.map { AbuseContact($0) } ?? .absent
         self.whois = body.whois.map(Whois.init)
         self.rwhois = body.rwhois.map(Rwhois.init)
         self.hostedDomains = body.hostedDomains.map { HostedDomains(total: $0.total, domains: $0.domains) }
@@ -836,6 +846,10 @@ extension Company {
     }
 
     static let empty = Company(name: "", domain: "", type: "", country: "")
+
+    /// What an answer without a `company` reads: no name and no domain, and the
+    /// members a plan can leave out `nil`, as for any answer that is not in the plan.
+    static let absent = Company(name: "", domain: "", type: nil, country: nil)
 }
 
 extension AbuseContact {
@@ -853,6 +867,12 @@ extension AbuseContact {
     static let empty = AbuseContact(
         email: "", name: "", phone: "", address: "", country: "", network: "", validated: false,
         unvalidatedSince: "",
+    )
+
+    /// What an answer without an `abuse` reads: no email, and every other member `nil`.
+    static let absent = AbuseContact(
+        email: "", name: nil, phone: nil, address: nil, country: nil, network: nil, validated: nil,
+        unvalidatedSince: nil,
     )
 }
 

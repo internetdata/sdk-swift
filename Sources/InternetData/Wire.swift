@@ -208,27 +208,44 @@ struct ErrorMiddleware: ClientMiddleware {
     }
 }
 
-/// The eight flags spec 2026.11.26 stopped requiring, since Unlimited's answer leaves
-/// them out. Their public type stays `Bool` until the next major, so an answer
-/// without one reads `false` (``LookupResult``).
+/// The members the spec stopped requiring because the basics leave them out: the eight
+/// flags (2026.11.26), `asn.type` (2026.11.27), and `company` and `abuse` (2026.11.28).
+/// Their public type stays as it was until the next major, so an answer without one
+/// reads empty: a flag `false`, the AS's type `""`, and an absent `company` or `abuse`
+/// an empty ``Company`` or ``AbuseContact`` (``LookupResult``).
 ///
-/// The generated `Bool?` reads a served `null` as absent, where the spec's required
-/// member refused it, so a `null` is refused here, ahead of the generated decoder.
-enum HeldFlags {
-    static let names = [
+/// The generated optional reads a served `null` as absent, where the spec's required
+/// member refused it, so a `null` is refused here, ahead of the generated decoder. A
+/// present `company` or `abuse` still has its own required members checked by the
+/// generated type: `name` and `domain`, and `email`.
+enum HeldMembers {
+    static let flags = [
         "is_bot", "is_carrier", "is_satellite", "is_ssh", "is_smtp", "is_web", "is_dns_resolver",
         "is_bittorrent",
     ]
+    static let objects = ["company", "abuse"]
+    /// The held members of the AS object.
+    static let asnMembers = ["type"]
 
     /// The first of them the object being decoded serves as `null`.
     static func nullMember(in decoder: any Decoder) -> String? {
         guard let members = try? decoder.container(keyedBy: Member.self) else {
             return nil
         }
-        return names.first { name in
-            let key = Member(stringValue: name)
-            return members.contains(key) && (try? members.decodeNil(forKey: key)) == true
+        if let name = (flags + objects).first(where: { isNull($0, in: members) }) {
+            return name
         }
+        let asn = Member(stringValue: "asn")
+        guard members.contains(asn), let inner = try? members.nestedContainer(keyedBy: Member.self, forKey: asn)
+        else {
+            return nil
+        }
+        return asnMembers.first { isNull($0, in: inner) }.map { "asn.\($0)" }
+    }
+
+    private static func isNull(_ name: String, in members: KeyedDecodingContainer<Member>) -> Bool {
+        let key = Member(stringValue: name)
+        return members.contains(key) && (try? members.decodeNil(forKey: key)) == true
     }
 
     struct Member: CodingKey {
@@ -245,28 +262,28 @@ enum HeldFlags {
     }
 }
 
-/// A lookup answer as the generated type reads it, a held flag served as `null` refused.
+/// A lookup answer as the generated type reads it, a held member served as `null` refused.
 struct LookupAnswer: Decodable {
     let response: Components.Schemas.LookupResponse
 
     init(from decoder: any Decoder) throws {
-        if let name = HeldFlags.nullMember(in: decoder) {
+        if let name = HeldMembers.nullMember(in: decoder) {
             throw DecodingError.valueNotFound(
-                Bool.self, .init(codingPath: decoder.codingPath, debugDescription: "\(name) is null"),
+                Any.self, .init(codingPath: decoder.codingPath, debugDescription: "\(name) is null"),
             )
         }
         response = try Components.Schemas.LookupResponse(from: decoder)
     }
 }
 
-/// Refuses a single lookup's answer that serves a held flag as `null`, before the
+/// Refuses a single lookup's answer that serves a held member as `null`, before the
 /// generated client reads it; a batch entry is held to the same in ``LookupAnswer``.
-struct HeldFlagMiddleware: ClientMiddleware {
+struct HeldMemberMiddleware: ClientMiddleware {
     private struct Probe: Decodable {
         let nullMember: String?
 
         init(from decoder: any Decoder) throws {
-            nullMember = HeldFlags.nullMember(in: decoder)
+            nullMember = HeldMembers.nullMember(in: decoder)
         }
     }
 

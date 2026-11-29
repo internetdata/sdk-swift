@@ -5,24 +5,24 @@ import OpenAPIRuntime
 import Testing
 
 /// The published package looking addresses, an AS and a domain up without a
-/// key, against staging and production alike: Unlimited, the free plan, costs
-/// nothing, so both are read on every run.
+/// key, against staging and production alike: the basics cost nothing, so both
+/// are read on every run.
 ///
 /// Nothing here pins a field COUNT or a value a database can change. What is
-/// asserted is the shape: what every plan answers is there, and what only a
-/// paid plan answers is absent rather than false or empty.
+/// asserted is the shape: what the basics carry is there, and what only a paid
+/// plan or a free key's full answers carry is absent rather than false or empty.
 @Suite("Lookups without a key")
 struct KeylessLookupTests {
     static let hosts = [staging, production]
 
-    @Test("a lookup answers Unlimited's members, and leaves every paid one absent", arguments: hosts)
-    func aLookupAnswersUnlimited(_ host: URL) async throws {
+    @Test("a lookup answers the basics, and leaves every other member absent", arguments: hosts)
+    func aLookupAnswersTheBasics(_ host: URL) async throws {
         let transport = RecordingTransport(key: "")
         let result = try await keyless(host, transport).lookup(probe)
 
         #expect(result.ip == probe)
         #expect(result.isBogon == false, "a served answer is not a local one")
-        assertUnlimited(result, host)
+        assertBasics(result, host)
         #expect(await transport.facts.map(\.path) == ["/\(probe)"])
         print("testing against \(host.absoluteString)")
     }
@@ -32,7 +32,7 @@ struct KeylessLookupTests {
         let result = try await keyless(host, RecordingTransport(key: "")).myIP()
 
         #expect(result.ip.isEmpty == false)
-        assertUnlimited(result, host)
+        assertBasics(result, host)
     }
 
     @Test("an AS answers its registration, and leaves the paid members absent", arguments: hosts)
@@ -98,15 +98,16 @@ struct KeylessLookupTests {
 }
 
 /// The staging key's lookups. Its organization is on the free plan, so an
-/// answer is a paid one while its trial lasts and Unlimited's after it, carrying
-/// `trialExpired` either way; nothing here depends on which.
+/// answer has every field while the organization's full answers for the UTC day
+/// last and the basics after, carrying `trialExpired` either way; nothing here
+/// depends on which.
 @Suite("Lookups with the staging key")
 struct KeyedLookupTests {
-    @Test("the key reaches the wire, and the answer keeps every member Unlimited answers", Credential.needsKey)
-    func aKeyedLookupKeepsUnlimitedsMembers() async throws {
+    @Test("the key reaches the wire, and the answer keeps every member the basics answer", Credential.needsKey)
+    func aKeyedLookupKeepsTheBasics() async throws {
         let transport = RecordingTransport()
         let keyed = try await stagingClient(transport: transport).lookup(probe)
-        let unlimited = try await keyless(staging, RecordingTransport(key: "")).lookup(probe)
+        let basics = try await keyless(staging, RecordingTransport(key: "")).lookup(probe)
 
         // Before anything is compared: an answer to a key that never reached the
         // wire is the keyless one, and containment against it holds vacuously.
@@ -115,16 +116,18 @@ struct KeyedLookupTests {
         #expect(facts.allSatisfy { $0.carriedKey }, "the staging key never reached the wire")
         #expect(keyed.ip == probe)
         let fields = keyed.servedFields
-        for field in unlimited.servedFields {
-            #expect(fields.contains(field), "the keyed answer drops \(field), which Unlimited serves")
+        for field in basics.servedFields {
+            #expect(fields.contains(field), "the keyed answer drops \(field), which the basics serve")
         }
         if let trialExpired = keyed.trialExpired, trialExpired == false {
-            #expect(fields.count > unlimited.servedFields.count, "a trial answer adds nothing to Unlimited's")
+            #expect(fields.count > basics.servedFields.count, "a full answer adds nothing to the basics")
+        } else {
+            #expect(!fields.contains("company") && !fields.contains("abuse"), "the basics carry company or abuse")
         }
     }
 
     // Googlebot's own address and agent: verified wherever the answer has every
-    // field, and no verdict at all once the trial is spent, as Unlimited's.
+    // field, and no verdict at all once the day's full answers are spent.
     @Test("a user agent sent with a lookup comes back judged, while the answer has every field", Credential.needsKey)
     func aUserAgentIsJudged() async throws {
         let transport = RecordingTransport()
@@ -133,7 +136,7 @@ struct KeyedLookupTests {
 
         #expect(await transport.facts.allSatisfy { $0.carriedKey }, "the staging key never reached the wire")
         if result.trialExpired == true {
-            #expect(result.userAgent == nil, "Unlimited's answer carries a verdict")
+            #expect(result.userAgent == nil, "the basics carry a verdict")
         } else {
             let verdict = try #require(result.userAgent, "an answer with every field carries no verdict")
             #expect(verdict.verdict == .verified, "Googlebot's agent on its own address reads \(verdict.verdict)")
@@ -182,14 +185,17 @@ func keyless(_ host: URL, _ transport: RecordingTransport) -> InternetDataClient
     InternetDataClient(options: .init(baseURL: host, transport: transport))
 }
 
-/// What every plan answers is there, and every member only a paid plan answers
-/// is absent: a mapper that filled one in would read as a plan the key is not on.
-func assertUnlimited(_ result: LookupResult, _ host: URL) {
+/// What the basics carry is there, and every member only a paid plan or a free
+/// key's full answers carry is absent: a mapper that filled one in would read as a
+/// plan the key is not on. `company` and `abuse` are held at their types, so an
+/// answer without them reads each empty.
+func assertBasics(_ result: LookupResult, _ host: URL) {
     let paid: [String: Bool] = [
         "is_vpn": result.isVpn != nil, "is_hosting": result.isHosting != nil, "is_cdn": result.isCdn != nil,
         "is_resproxy": result.isResproxy != nil, "vpn": result.vpn != nil, "hosting": result.hosting != nil,
         "web": result.web != nil, "whois": result.whois != nil, "hosted_domains": result.hostedDomains != nil,
         "location.city": result.location.city != nil,
+        "company": result.company.name.isEmpty == false, "abuse": result.abuse.email.isEmpty == false,
         "company.type": result.company.type != nil, "abuse.phone": result.abuse.phone != nil,
         "trial_expired": result.trialExpired != nil,
     ]
@@ -206,7 +212,7 @@ extension LookupResult {
     /// answers, so a `nil` is a member that was not served. `trial_expired` is
     /// left out, since it marks a free plan's answer rather than a field.
     var servedFields: Set<String> {
-        var fields: Set<String> = ["ip", "is_bogon", "is_tor", "is_relay", "location", "asn", "company", "abuse"]
+        var fields: Set<String> = ["ip", "is_bogon", "is_tor", "is_relay", "location", "asn"]
         let optional: [String: Bool] = [
             "is_vpn": isVpn != nil, "is_resproxy": isResproxy != nil, "is_dcproxy": isDcproxy != nil,
             "is_mobproxy": isMobproxy != nil, "is_pubproxy": isPubproxy != nil, "is_hosting": isHosting != nil,
@@ -217,6 +223,7 @@ extension LookupResult {
             "web": web != nil, "dns_resolver": dnsResolver != nil, "bittorrent": bittorrent != nil,
             "whois": whois != nil, "rwhois": rwhois != nil, "hosted_domains": hostedDomains != nil,
             "location.city": location.city != nil, "asn.rpki_status": asn.rpkiStatus != nil,
+            "company": company.name.isEmpty == false, "abuse": abuse.email.isEmpty == false,
             "company.type": company.type != nil, "abuse.phone": abuse.phone != nil,
             "user_agent": userAgent != nil,
         ]

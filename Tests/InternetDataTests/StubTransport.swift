@@ -65,8 +65,8 @@ final class StubTransport: ClientTransport {
         "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 
-    /// The smallest whole answer the API gives: Unlimited's, every member the
-    /// spec requires and nothing else.
+    /// The smallest whole answer the API gives: the basics, every member the spec
+    /// requires and nothing else, which leaves out `company` and `abuse`.
     static func answer(for ip: String) -> [String: Any] {
         [
             "ip": ip, "is_bogon": false, "is_tor": false, "is_relay": false, "is_anycast": false,
@@ -80,9 +80,7 @@ final class StubTransport: ClientTransport {
                 "asn": 9009, "name": "M247 Europe SRL", "domain": "m247global.com", "type": "hosting",
                 "prefix": "146.70.116.0/24", "country": "RO", "rpki_status": "not_found",
             ],
-            "company": ["name": "", "domain": ""],
             "hostname": "",
-            "abuse": ["email": ""],
         ]
     }
 

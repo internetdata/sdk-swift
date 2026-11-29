@@ -23,6 +23,13 @@ struct ConformanceTests {
     // The AS's type is held the same way: a `String`, so an answer without one reads it empty.
     static let heldInAsn = ["type"]
 
+    // `company` and `abuse` are held at their object types, so an answer without one reads
+    // the empty object: each required member empty, every other member absent.
+    static let heldObjects: [String: [String: JSONValue]] = [
+        "company": ["name": .string(""), "domain": .string("")],
+        "abuse": ["email": .string("")],
+    ]
+
     /// The corpus is worth nothing if a rename quietly empties it.
     @Test("the corpus carries every fixture family")
     func corpusIsPopulated() {
@@ -138,6 +145,11 @@ struct ConformanceTests {
                     #expect(
                         wire[name] == .bool(false), "\(label): \(name) is held at Bool, so absent reads false",
                     )
+                } else if let empty = Self.heldObjects[name] {
+                    #expect(
+                        wire[name] == .object(empty),
+                        "\(label): \(name) is held at its object type, so absent reads empty",
+                    )
                 } else {
                     #expect(wire[name] == nil, "\(label): \(name) must be ABSENT, not false or empty")
                 }
@@ -160,9 +172,10 @@ struct ConformanceTests {
     // Classification is by RANGE, so a 404 or a 422 is a client error and is never
     // retried, and a 429 is a throttle only with `Retry-After`. A lookup refusal's
     // message is its `error` and a database refusal's its `rc`; every case runs
-    // against both, as every SDK runs them.
+    // against the address, AS and domain lookups and a database call, as every SDK runs them.
     @Test(
-        "a refusal is classified by range and Retry-After, on a lookup and a database call", arguments: Call.allCases,
+        "a refusal is classified by range and Retry-After, on every lookup and a database call",
+        arguments: Call.allCases,
     )
     func errorsAreClassifiedByRange(_ call: Call) async throws {
         for testCase in corpus.errors {
@@ -573,13 +586,16 @@ struct ConformanceTests {
 }
 
 extension ConformanceTests {
-    /// The two kinds of call every refusal in the corpus is run against.
+    /// The calls every refusal in the corpus is run against: the address, AS and
+    /// domain lookups, and a database call.
     enum Call: String, CaseIterable, Sendable {
-        case lookup, database
+        case lookup, asn, domain, database
 
         var route: String {
             switch self {
             case .lookup: "1.1.1.1"
+            case .asn: "asn/15169"
+            case .domain: "domain/example.com"
             case .database: StubTransport.metadataPath
             }
         }
@@ -587,19 +603,25 @@ extension ConformanceTests {
         func run(_ client: InternetDataClient) async throws {
             switch self {
             case .lookup: _ = try await client.lookup("1.1.1.1")
+            case .asn: _ = try await client.lookupASN(15169)
+            case .domain: _ = try await client.lookupDomain("example.com")
             case .database: _ = try await client.database.metadata(id: "bogon_ip_v1")
             }
         }
     }
 
     /// A served address answer as this library reads it: a held flag it does not
-    /// carry is false, and the AS's type it does not carry is empty.
+    /// carry is false, the AS's type it does not carry is empty, and a `company` or
+    /// `abuse` it does not carry is the empty object.
     static func readingHeldMembers(_ served: JSONValue) -> JSONValue {
         guard case .object(var members) = served else {
             return served
         }
         for name in heldFlags where members[name] == nil {
             members[name] = .bool(false)
+        }
+        for (name, empty) in heldObjects where members[name] == nil {
+            members[name] = .object(empty)
         }
         if case .object(var asn)? = members["asn"] {
             for name in heldInAsn where asn[name] == nil {
