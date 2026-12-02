@@ -63,6 +63,22 @@ struct ConformanceTests {
             #expect(try results[testCase.ip]?.get().ip == testCase.carries, "\(label): batch answer")
             let sent = await batchStub.batchIps
             #expect(sent == (testCase.expect ? [] : [testCase.carries]), "\(label): the batch body")
+
+            // Beside its plain form, with no cache to share one answer: the two
+            // spellings are one address, sent once and answered under each.
+            if !testCase.expect {
+                let bothStub = StubTransport.answering(testCase.carries)
+                let uncached = InternetDataClient(
+                    options: .init(apiKey: "key", cache: nil, retries: 0, transport: bothStub),
+                )
+                let both = try await uncached.lookupBatch([testCase.ip, testCase.carries])
+                #expect(both.keys == [testCase.ip, testCase.carries], "\(label): beside its plain form, keyed as passed")
+                for asked in [testCase.ip, testCase.carries] {
+                    #expect(try both[asked]?.get().ip == testCase.carries, "\(label): \(asked) answered")
+                }
+                let sentOnce = await bothStub.batchIps
+                #expect(sentOnce == [testCase.carries], "\(label): beside its plain form, sent once")
+            }
         }
     }
 
