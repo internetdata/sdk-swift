@@ -58,7 +58,8 @@ extension LookupResult {
             pubproxy: .empty, hosting: .empty, cdn: .empty, bot: .empty, carrier: .empty, satellite: .empty, ssh: .empty,
             smtp: .empty, web: [], dnsResolver: .empty, bittorrent: .empty,
             location: .empty, asn: .empty, company: .empty, hostname: "", abuse: .empty,
-            whois: .empty, rwhois: .empty, hostedDomains: HostedDomains(total: 0, domains: []), userAgent: nil,
+            whois: .empty, rwhois: .empty, reverseIp: ReverseIp(total: 0, domains: []),
+            legacyHostedDomains: HostedDomains(total: 0, domains: []), userAgent: nil,
             capReached: nil,
         )
     }

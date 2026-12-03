@@ -302,8 +302,8 @@ extension LookupResult {
             "cdn": cdn?.wire, "bot": bot?.wire, "carrier": carrier?.wire, "satellite": satellite?.wire, "ssh": ssh?.wire,
             "smtp": smtp?.wire, "web": web.map { .array($0.map(\.wire)) },
             "dns_resolver": dnsResolver?.wire, "bittorrent": bittorrent?.wire, "whois": whois?.wire,
-            "rwhois": rwhois?.wire, "hosted_domains": hostedDomains?.wire, "company": company?.wire,
-            "abuse": abuse?.wire,
+            "rwhois": rwhois?.wire, "reverse_ip": reverseIp?.wire, "hosted_domains": legacyHostedDomains?.wire,
+            "company": company?.wire, "abuse": abuse?.wire,
             "user_agent": userAgent.map {
                 .object(["agent": .string($0.agent), "kind": .string($0.kind), "verdict": .string($0.verdict.rawValue)])
             },
@@ -312,6 +312,22 @@ extension LookupResult {
             fields[name] = object
         }
         return JSONValue.object(fields).normalized
+    }
+}
+
+extension ReverseIp {
+    var wire: JSONValue {
+        var members: [String: JSONValue] = ["total": .int(total)]
+        domains.map { members["domains"] = .array($0.map { .string($0) }) }
+        return .object(members)
+    }
+}
+
+extension ReverseAsn {
+    var wire: JSONValue {
+        var members: [String: JSONValue] = ["total": .int(total)]
+        domains.map { members["domains"] = .array($0.map { .string($0) }) }
+        return .object(members)
     }
 }
 
@@ -350,7 +366,8 @@ extension AsnLookupResult {
             fields[name] = .array(list.map { .int($0) })
         }
         tier1.map { fields["tier1"] = .bool($0) }
-        hostedDomains.map { hosted in
+        reverseAsn.map { fields["reverse_asn"] = $0.wire }
+        legacyHostedDomains.map { hosted in
             var members: [String: JSONValue] = ["total": .int(hosted.total)]
             hosted.domains.map { members["domains"] = .array($0.map { .string($0) }) }
             fields["hosted_domains"] = .object(members)
@@ -411,7 +428,24 @@ extension DomainLookupResult {
         hosting.map { hosts in
             fields["hosting"] = .array(hosts.map { .object(["ip": .string($0.ip), "asn": $0.asn.wire]) })
         }
-        cohostedDomains.map { cohosted in
+        let counted = { (total: Int, domains: [String]) in
+            JSONValue.object(["total": .int(total), "domains": .array(domains.map { .string($0) })])
+        }
+        reverseIp.map { reverse in
+            fields["reverse_ip"] = .object([
+                "ip": .string(reverse.ip), "total": .int(reverse.total),
+                "domains": .array(reverse.domains.map { .string($0) }),
+            ])
+        }
+        reverseNs.map { fields["reverse_ns"] = counted($0.total, $0.domains) }
+        reverseMx.map { fields["reverse_mx"] = counted($0.total, $0.domains) }
+        company.map { company in
+            fields["company"] = .object([
+                "name": .string(company.name), "domain": .string(company.domain), "type": .string(company.type),
+                "country": .string(company.country),
+            ])
+        }
+        legacyCohostedDomains.map { cohosted in
             fields["cohosted_domains"] = .object([
                 "ip": .string(cohosted.ip), "total": .int(cohosted.total),
                 "domains": .array(cohosted.domains.map { .string($0) }),
@@ -444,9 +478,6 @@ extension DomainLookupResult {
                     "total": .int(web.links.total), "hosts": .array(web.links.hosts.map { .string($0) }),
                 ]),
             ])
-        }
-        let counted = { (total: Int, domains: [String]) in
-            JSONValue.object(["total": .int(total), "domains": .array(domains.map { .string($0) })])
         }
         redirects.map { fields["redirects"] = counted($0.total, $0.domains) }
         backlinks.map { fields["backlinks"] = counted($0.total, $0.domains) }

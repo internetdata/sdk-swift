@@ -1,9 +1,10 @@
 /// What a domain lookup answers, from the latest snapshots: on every plan
 /// whether it is registered and which DNS record types it has, and on a paid one
 /// the records themselves, the network announcing each address, the other
-/// domains on its first IPv4 address, its organization's IP ranges, whether it is
-/// a disposable email domain, what its home page says and links to, and the
-/// domains whose home page redirects or links to it.
+/// domains on its first IPv4 address, the domains naming it their nameserver or
+/// mail server, the company IP Company names by it, its organization's IP ranges,
+/// whether it is a disposable email domain, what its home page says and links to,
+/// and the domains whose home page redirects or links to it.
 ///
 /// An optional member is one your plan does not include, never "we could not
 /// check". An internationalized name is answered under its punycode spelling.
@@ -24,9 +25,25 @@ public struct DomainLookupResult: Sendable, Hashable {
     /// The network announcing each address in `dns.a` and then `dns.aaaa`, from
     /// IP ASN; empty where it resolves to none. On a paid plan or a free key's full answers.
     public let hosting: [DomainHost]?
-    /// The other registered domains on its first IPv4 address, from IP Hosted
-    /// Domains. On a paid plan or a free key's full answers.
-    public let cohostedDomains: CohostedDomains?
+    /// The other registered domains on its first IPv4 address, from Reverse IP. On a paid
+    /// plan or a free key's full answers.
+    public let reverseIp: DomainReverseIp?
+    /// What ``reverseIp`` was called before 2026-12-02, served beside it and equal to it. Removed in
+    /// the next major version.
+    @available(*, deprecated, renamed: "reverseIp")
+    public var cohostedDomains: CohostedDomains? { legacyCohostedDomains }
+    /// What ``cohostedDomains`` reads. Stored apart because assigning a deprecated property in the
+    /// initializer would warn.
+    let legacyCohostedDomains: CohostedDomains?
+    /// The registered domains using it as their nameserver, from Reverse NS. On a paid plan or a
+    /// free key's full answers.
+    public let reverseNs: DomainReverseNs?
+    /// The registered domains using it as their mail server, from Reverse MX. On a paid plan or a
+    /// free key's full answers.
+    public let reverseMx: DomainReverseMx?
+    /// The company IP Company names by the domain, else by its registrable domain: the same company an
+    /// address lookup shows for its addresses. On a paid plan or a free key's full answers.
+    public let company: DomainCompany?
     /// The organization's IP ranges, from Domain IP Ranges. On a paid plan
     /// or a free key's full answers.
     public let ipRanges: DomainIpRanges?
@@ -90,7 +107,47 @@ public struct DomainHost: Sendable, Hashable {
     public let asn: Asn
 }
 
-/// The other registered domains on a domain's first IPv4 address.
+/// The other registered domains on a domain's first IPv4 address, from Reverse IP.
+public struct DomainReverseIp: Sendable, Hashable {
+    /// The domain's first IPv4 address, empty where it has none.
+    public let ip: String
+    /// How many other registered domains resolve to it.
+    public let total: Int
+    /// Up to 10 of them, the most popular first, the domain itself left out.
+    public let domains: [String]
+}
+
+/// The registered domains using a domain as their nameserver, from Reverse NS.
+public struct DomainReverseNs: Sendable, Hashable {
+    /// How many other registered domains name it in their own NS records.
+    public let total: Int
+    /// Up to 10 of them, the most popular first, the domain itself left out.
+    public let domains: [String]
+}
+
+/// The registered domains using a domain as their mail server, from Reverse MX.
+public struct DomainReverseMx: Sendable, Hashable {
+    /// How many other registered domains name it in their own MX records.
+    public let total: Int
+    /// Up to 10 of them, the most popular first, the domain itself left out.
+    public let domains: [String]
+}
+
+/// The company IP Company names by a domain, every member empty when it names none.
+public struct DomainCompany: Sendable, Hashable {
+    /// The company, by the name most of its addresses carry; empty when IP Company names none by
+    /// the domain.
+    public let name: String
+    /// Its domain, the registrable one when the domain looked up is a subdomain of it.
+    public let domain: String
+    /// What kind of organization: hosting, isp, business, education, government.
+    public let type: String
+    /// ISO 3166 country code, the one most of its addresses carry.
+    public let country: String
+}
+
+/// The shape of the deprecated ``DomainLookupResult/cohostedDomains``, the same as ``DomainReverseIp``,
+/// the shape of the member that replaces it.
 public struct CohostedDomains: Sendable, Hashable {
     /// The domain's first IPv4 address, empty where it has none.
     public let ip: String
@@ -190,8 +247,14 @@ extension DomainLookupResult {
         self.hasCname = body.hasCname
         self.dns = try body.dns.map(DomainDns.init)
         self.hosting = body.hosting?.map { DomainHost(ip: $0.ip, asn: Asn($0.asn.value1)) }
-        self.cohostedDomains = body.cohostedDomains.map {
-            CohostedDomains(ip: $0.ip, total: $0.total, domains: $0.domains)
+        self.reverseIp = body.reverseIp.map { DomainReverseIp(ip: $0.ip, total: $0.total, domains: $0.domains) }
+        self.legacyCohostedDomains = servedCohostedDomains(of: body).map {
+            CohostedDomains(ip: $0.value1.ip, total: $0.value1.total, domains: $0.value1.domains)
+        }
+        self.reverseNs = body.reverseNs.map { DomainReverseNs(total: $0.total, domains: $0.domains) }
+        self.reverseMx = body.reverseMx.map { DomainReverseMx(total: $0.total, domains: $0.domains) }
+        self.company = body.company.map {
+            DomainCompany(name: $0.name, domain: $0.domain, type: $0._type, country: $0.country)
         }
         self.ipRanges = body.ipRanges.map(DomainIpRanges.init)
         self.disposable = try body.disposable.map { try DisposableDetail($0.value1) }

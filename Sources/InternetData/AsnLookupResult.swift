@@ -56,9 +56,16 @@ public struct AsnLookupResult: Sendable, Hashable {
     public let numDownstreams: Int?
     /// Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
     public let downstreams: [Int]?
-    /// How many registered domains it hosts, and the 10 most popular. On a paid plan
-    /// or a free key's full answers.
-    public let hostedDomains: AsnHostedDomains?
+    /// How many registered domains it hosts, and the 10 most popular, from Reverse ASN.
+    /// On a paid plan or a free key's full answers.
+    public let reverseAsn: ReverseAsn?
+    /// What ``reverseAsn`` was called before 2026-12-02, served beside it and equal to it. Removed in
+    /// the next major version.
+    @available(*, deprecated, renamed: "reverseAsn")
+    public var hostedDomains: AsnHostedDomains? { legacyHostedDomains }
+    /// What ``hostedDomains`` reads. Stored apart because assigning a deprecated property in the
+    /// initializer would warn.
+    let legacyHostedDomains: AsnHostedDomains?
     /// On every answer to a key, and on no other: `false` while the answer has every
     /// field, `true` once its organization's allowance is used up and the answer has
     /// the basics: a free key's full lookups for the UTC day, or a paid key's quota or
@@ -67,7 +74,16 @@ public struct AsnLookupResult: Sendable, Hashable {
     public let capReached: Bool?
 }
 
-/// From ASN Hosted Domains: how many registered domains the AS hosts, and the 10 most popular.
+/// From Reverse ASN: how many registered domains the AS hosts, and the 10 most popular.
+public struct ReverseAsn: Sendable, Hashable {
+    /// How many registered domains resolve to an address the AS announces.
+    public let total: Int
+    /// Up to 10 of them, the most popular first; empty when none does.
+    public let domains: [String]?
+}
+
+/// The shape of the deprecated ``AsnLookupResult/hostedDomains``, the same as ``ReverseAsn``, the shape
+/// of the member that replaces it.
 public struct AsnHostedDomains: Sendable, Hashable {
     /// How many registered domains resolve to an address the AS announces.
     public let total: Int
@@ -118,7 +134,10 @@ extension AsnLookupResult {
         self.peers = wire.peers
         self.numDownstreams = wire.numDownstreams
         self.downstreams = wire.downstreams
-        self.hostedDomains = wire.hostedDomains.map { AsnHostedDomains(total: $0.total, domains: $0.domains) }
+        self.reverseAsn = wire.reverseAsn.map { ReverseAsn(total: $0.total, domains: $0.domains) }
+        self.legacyHostedDomains = servedHostedDomains(of: wire).map {
+            AsnHostedDomains(total: $0.value1.total, domains: $0.value1.domains)
+        }
         self.capReached = wire.capReached
     }
 }

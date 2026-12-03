@@ -272,6 +272,7 @@ struct LookupTests {
         body["rwhois"] = [
             "id": "i2", "name": "n2", "country": "c2", "source": "r2", "domain": "d2", "abuse_email": "a2",
         ]
+        body["reverse_ip"] = ["total": 43, "domains": ["rev.example"]]
         body["hosted_domains"] = ["total": 42]
         let stub = StubTransport(["1.1.1.1": .json(body)])
 
@@ -433,7 +434,7 @@ struct LookupTests {
         await #expect(stub.callCount == 4)
     }
 
-    @Test("a paid domain answer reads its hosting, co-hosted domains, home page, redirects and backlinks")
+    @Test("a paid domain answer reads its hosting, reverse lookups, company, home page, redirects and backlinks")
     func aPaidDomainAnswerReadsItsNetworkAndLinks() async throws {
         var paid = Self.domainAnswer
         paid["hosting"] = [
@@ -445,7 +446,11 @@ struct LookupTests {
                 ],
             ],
         ]
+        paid["reverse_ip"] = ["ip": "192.0.2.10", "total": 3, "domains": ["example.net"]]
         paid["cohosted_domains"] = ["ip": "192.0.2.10", "total": 3, "domains": ["example.net"]]
+        paid["reverse_ns"] = ["total": 4, "domains": ["ns.example"]]
+        paid["reverse_mx"] = ["total": 5, "domains": ["mx.example", "mail.example"]]
+        paid["company"] = ["name": "Example Corp", "domain": "example.com", "type": "business", "country": "US"]
         paid["web"] = [
             "url": "https://example.com/", "title": "Example Domain", "description": "", "last_seen": "2026-11-18",
             "links": ["total": 1, "hosts": ["www.iana.org"]],
@@ -458,7 +463,12 @@ struct LookupTests {
         let host = try #require(domain.hosting?.first)
         #expect(host.ip == "192.0.2.10" && host.asn.asn == 64496 && host.asn.prefix == "192.0.2.0/24")
         #expect(host.asn.rpkiStatus == "valid")
-        #expect(domain.cohostedDomains == CohostedDomains(ip: "192.0.2.10", total: 3, domains: ["example.net"]))
+        #expect(domain.reverseIp == DomainReverseIp(ip: "192.0.2.10", total: 3, domains: ["example.net"]))
+        #expect(domain.legacyCohostedDomains == CohostedDomains(ip: "192.0.2.10", total: 3, domains: ["example.net"]))
+        #expect(domain.reverseNs == DomainReverseNs(total: 4, domains: ["ns.example"]))
+        #expect(domain.reverseMx == DomainReverseMx(total: 5, domains: ["mx.example", "mail.example"]))
+        let company = DomainCompany(name: "Example Corp", domain: "example.com", type: "business", country: "US")
+        #expect(domain.company == company)
         let web = DomainWeb(
             url: "https://example.com/", title: "Example Domain", description: "", lastSeen: "2026-11-18",
             links: DomainWebLinks(total: 1, hosts: ["www.iana.org"])
@@ -468,7 +478,9 @@ struct LookupTests {
         #expect(domain.backlinks == DomainBacklinks(total: 7, domains: ["docs.example"]))
 
         let unlimited = try await client(stub).lookupDomain("example.org")
-        #expect(unlimited.hosting == nil && unlimited.cohostedDomains == nil && unlimited.web == nil)
+        #expect(unlimited.hosting == nil && unlimited.legacyCohostedDomains == nil && unlimited.web == nil)
+        #expect(unlimited.reverseIp == nil && unlimited.reverseNs == nil && unlimited.reverseMx == nil)
+        #expect(unlimited.company == nil)
         #expect(unlimited.redirects == nil && unlimited.backlinks == nil)
 
         func changed(_ name: String, _ value: Any) -> [String: Any] {
@@ -484,6 +496,17 @@ struct LookupTests {
                 "cohosted_domains.domains of [null]",
                 changed("cohosted_domains", ["ip": "", "total": 0, "domains": [NSNull()]])
             ),
+            ("reverse_ip.total of \"3\"", changed("reverse_ip", ["ip": "", "total": "3", "domains": []])),
+            ("reverse_ip without ip", changed("reverse_ip", ["total": 3, "domains": []])),
+            ("reverse_ip without domains", changed("reverse_ip", ["ip": "", "total": 3])),
+            ("reverse_ip.domains of [null]", changed("reverse_ip", ["ip": "", "total": 0, "domains": [NSNull()]])),
+            ("reverse_ns.total of \"4\"", changed("reverse_ns", ["total": "4", "domains": []])),
+            ("reverse_ns without domains", changed("reverse_ns", ["total": 4])),
+            ("reverse_mx without total", changed("reverse_mx", ["domains": []])),
+            ("reverse_mx.domains of a string", changed("reverse_mx", ["total": 0, "domains": "x"])),
+            ("company of a string", changed("company", "Example Corp")),
+            ("company without country", changed("company", ["name": "", "domain": "", "type": ""])),
+            ("company.name of null", changed("company", ["name": NSNull(), "domain": "", "type": "", "country": ""])),
             (
                 "web without last_seen",
                 changed("web", ["url": "", "title": "", "description": "", "links": ["total": 0, "hosts": []]])
@@ -507,6 +530,113 @@ struct LookupTests {
             #expect(try #require(failure).status == 200, "\(name)")
             await #expect(stub.callCount == 2, "\(name)")
         }
+    }
+
+    // `reverse_asn` and its deprecated twin are served equal; here each is a value of its own, so a
+    // member read from its neighbor's key reads back wrong.
+    @Test("a paid AS answer reads its reverse_asn beside the deprecated hosted_domains")
+    func aPaidAsnAnswerReadsItsReverseAsn() async throws {
+        var paid = Self.asnAnswer
+        paid["reverse_asn"] = ["total": 51759, "domains": ["fotopedia.com", "kissfm.ro"]]
+        paid["hosted_domains"] = ["total": 51758, "domains": ["fotopedia.com"]]
+        let stub = StubTransport(["asn/9009": .json(paid), "asn/9010": .json(Self.asnAnswer)])
+
+        let result = try await client(stub).lookupASN(9009)
+        #expect(result.reverseAsn == ReverseAsn(total: 51759, domains: ["fotopedia.com", "kissfm.ro"]))
+        #expect(result.legacyHostedDomains == AsnHostedDomains(total: 51758, domains: ["fotopedia.com"]))
+        let served = try JSONDecoder().decode(JSONValue.self, from: JSONSerialization.data(withJSONObject: paid))
+        #expect(result.wire == served.normalized)
+
+        let unlimited = try await client(stub).lookupASN(9010)
+        #expect(unlimited.reverseAsn == nil && unlimited.legacyHostedDomains == nil)
+
+        for (name, member) in [
+            ("reverse_asn.total of \"3\"", ["total": "3", "domains": []] as [String: Any]),
+            ("reverse_asn without total", ["domains": []]),
+            ("reverse_asn.domains of [null]", ["total": 0, "domains": [NSNull()]]),
+        ] {
+            var body = Self.asnAnswer
+            body["reverse_asn"] = member
+            let stub = StubTransport(["asn/9009": .json(body)])
+            let failure = await #expect(throws: InternetDataError.self, "\(name)") {
+                try await client(stub, retries: 1).lookupASN(9009)
+            }
+            #expect(try #require(failure).kind == .serverError, "\(name)")
+            #expect(try #require(failure).status == 200, "\(name)")
+            await #expect(stub.callCount == 2, "\(name)")
+        }
+    }
+
+    // The address answer's reverse_ip is refused as the old twin was: a member of the wrong type, or
+    // without its `total`, is an answer the call cannot read, a batch entry's own failure.
+    @Test("a reverse_ip of the wrong type is a retried server error, and a batch entry's own failure")
+    func aMalformedReverseIpIsUnreadable() async throws {
+        let unreadable: [(String, Any)] = [
+            ("reverse_ip.total of \"3\"", ["total": "3", "domains": []] as [String: Any]),
+            ("reverse_ip without total", ["domains": []] as [String: Any]),
+            ("reverse_ip.domains of [null]", ["total": 0, "domains": [NSNull()]] as [String: Any]),
+            ("reverse_ip of a number", 3),
+        ]
+        for (name, member) in unreadable {
+            var body = StubTransport.answer(for: "1.1.1.1")
+            body["reverse_ip"] = member
+            let stub = StubTransport(["1.1.1.1": .json(body)])
+            let failure = await #expect(throws: InternetDataError.self, "\(name)") {
+                try await client(stub, cache: nil, retries: 1).lookup("1.1.1.1")
+            }
+            #expect(try #require(failure).kind == .serverError, "\(name)")
+            #expect(try #require(failure).status == 200, "\(name)")
+            await #expect(stub.callCount == 2, "\(name)")
+
+            let batch = StubTransport(["1.1.1.1": .json(body), "9.9.9.9": .json(StubTransport.answer(for: "9.9.9.9"))])
+            let results = try await client(batch, cache: nil).lookupBatch(["1.1.1.1", "9.9.9.9"])
+            guard case .failure(let error) = results["1.1.1.1"] else {
+                Issue.record("a batch entry with a malformed \(name) was read")
+                continue
+            }
+            #expect(error.kind == .serverError, "\(name)")
+            guard case .success = results["9.9.9.9"] else {
+                Issue.record("a well-formed batch entry beside one with a malformed \(name) failed")
+                continue
+            }
+        }
+    }
+
+    // The deprecated members keep reading what they read, through the accessors a caller still has. The
+    // test is itself deprecated so that reading them is not a warning.
+    @available(*, deprecated)
+    @Test("the deprecated hosted_domains and cohosted_domains still read as served")
+    func theDeprecatedTwinsStillRead() async throws {
+        var address = StubTransport.answer(for: "1.1.1.1")
+        address["hosted_domains"] = ["total": 42, "domains": ["old.example"]]
+        var asn = Self.asnAnswer
+        asn["hosted_domains"] = ["total": 7, "domains": ["asn.example"]]
+        var domain = Self.domainAnswer
+        domain["cohosted_domains"] = ["ip": "192.0.2.10", "total": 3, "domains": ["example.net"]]
+        let stub = StubTransport([
+            "1.1.1.1": .json(address), "asn/9009": .json(asn), "domain/example.com": .json(domain),
+        ])
+        let client = client(stub)
+
+        let lookup = try await client.lookup("1.1.1.1")
+        #expect(lookup.hostedDomains == HostedDomains(total: 42, domains: ["old.example"]))
+        #expect(lookup.reverseIp == nil)
+        #expect(try await client.lookupASN(9009).hostedDomains == AsnHostedDomains(total: 7, domains: ["asn.example"]))
+        let answer = try await client.lookupDomain("example.com")
+        #expect(answer.cohostedDomains == CohostedDomains(ip: "192.0.2.10", total: 3, domains: ["example.net"]))
+        #expect(answer.reverseIp == nil)
+    }
+
+    // A bogon is answered here, so its reverse_ip is written here too, and its deprecated twin with it.
+    @Test("a bogon's reverse_ip is empty, as its deprecated twin is")
+    func aBogonsReverseIpIsEmpty() async throws {
+        let stub = StubTransport()
+
+        let result = try await client(stub).lookup("10.0.0.1")
+
+        #expect(result.reverseIp == ReverseIp(total: 0, domains: []))
+        #expect(result.legacyHostedDomains == HostedDomains(total: 0, domains: []))
+        await #expect(stub.callCount == 0)
     }
 
     // A batch asks about addresses alone; the API's `asns` and `domains` stay

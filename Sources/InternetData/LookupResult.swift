@@ -106,7 +106,16 @@ public struct LookupResult: Sendable, Hashable {
     public let abuse: AbuseContact?
     public let whois: Whois?
     public let rwhois: Rwhois?
-    public let hostedDomains: HostedDomains?
+    /// How many registered domains resolve to the address, and the 10 most popular, from Reverse IP.
+    /// On a paid plan or a free key's full answers; `nil` without them.
+    public let reverseIp: ReverseIp?
+    /// What ``reverseIp`` was called before 2026-12-02, served beside it and equal to it. Removed in
+    /// the next major version.
+    @available(*, deprecated, renamed: "reverseIp")
+    public var hostedDomains: HostedDomains? { legacyHostedDomains }
+    /// What ``hostedDomains`` reads. Stored apart because assigning a deprecated property in the
+    /// initializer would warn.
+    let legacyHostedDomains: HostedDomains?
     /// The agent the lookup's `userAgent` names and whether this address bears
     /// it out, when one was sent, on a paid plan or a free key's full answers. `nil` when none
     /// was, and on a bogon, which is answered locally.
@@ -540,7 +549,16 @@ public struct Rwhois: Sendable, Hashable {
     public let abuseEmail: String
 }
 
-/// From IP Hosted Domains: how many registered domains resolve to the address, and the 10 most popular.
+/// From Reverse IP: how many registered domains resolve to the address, and the 10 most popular.
+public struct ReverseIp: Sendable, Hashable {
+    /// How many registered domains resolve to the address.
+    public let total: Int
+    /// Up to 10 of them, the most popular first; empty when none does.
+    public let domains: [String]?
+}
+
+/// The shape of the deprecated ``LookupResult/hostedDomains``, the same as ``ReverseIp``, the shape of
+/// the member that replaces it.
 public struct HostedDomains: Sendable, Hashable {
     /// How many registered domains resolve to the address.
     public let total: Int
@@ -597,7 +615,10 @@ extension LookupResult {
         self.abuse = body.abuse.map { AbuseContact($0) }
         self.whois = body.whois.map(Whois.init)
         self.rwhois = body.rwhois.map(Rwhois.init)
-        self.hostedDomains = body.hostedDomains.map { HostedDomains(total: $0.total, domains: $0.domains) }
+        self.reverseIp = body.reverseIp.map { ReverseIp(total: $0.total, domains: $0.domains) }
+        self.legacyHostedDomains = servedHostedDomains(of: body).map {
+            HostedDomains(total: $0.value1.total, domains: $0.value1.domains)
+        }
         self.userAgent = try body.userAgent.map { try UserAgentVerdict($0.value1) }
         self.capReached = body.capReached
     }

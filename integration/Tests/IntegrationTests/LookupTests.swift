@@ -234,7 +234,7 @@ func assertBasics(_ result: LookupResult, _ host: URL) {
     let paid: [String: Bool] = [
         "is_vpn": result.isVpn != nil, "is_hosting": result.isHosting != nil, "is_cdn": result.isCdn != nil,
         "is_resproxy": result.isResproxy != nil, "vpn": result.vpn != nil, "hosting": result.hosting != nil,
-        "web": result.web != nil, "whois": result.whois != nil, "hosted_domains": result.hostedDomains != nil,
+        "web": result.web != nil, "whois": result.whois != nil, "reverse_ip": result.reverseIp != nil,
         "location.city": result.location.city != nil, "asn.type": result.asn.type != nil,
         "is_bot": result.isBot != nil, "is_carrier": result.isCarrier != nil, "is_satellite": result.isSatellite != nil,
         "is_ssh": result.isSsh != nil, "is_smtp": result.isSmtp != nil, "is_web": result.isWeb != nil,
@@ -263,7 +263,7 @@ extension LookupResult {
             "cdn": cdn != nil,
             "carrier": carrier != nil, "satellite": satellite != nil, "ssh": ssh != nil, "smtp": smtp != nil,
             "web": web != nil, "dns_resolver": dnsResolver != nil, "bittorrent": bittorrent != nil,
-            "whois": whois != nil, "rwhois": rwhois != nil, "hosted_domains": hostedDomains != nil,
+            "whois": whois != nil, "rwhois": rwhois != nil, "reverse_ip": reverseIp != nil,
             "location.city": location.city != nil, "asn.rpki_status": asn.rpkiStatus != nil,
             "asn.type": asn.type != nil, "is_bot": isBot != nil, "is_carrier": isCarrier != nil,
             "is_satellite": isSatellite != nil, "is_ssh": isSsh != nil, "is_smtp": isSmtp != nil,

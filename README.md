@@ -45,7 +45,7 @@ print(result.isTor)              // false
 
 ### With an API key
 
-A paid plan answers every field: who uses the address and its abuse contact, the VPN, proxy, hosting and CDN flags and the provider and confidence behind each, the bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the rows behind them, including whose bot uses the address and whether its operator vouches for it, whether a request's user agent is borne out by its address ([below](#a-visitors-user-agent)), the city and the coordinates, the Whois records, and the hosted domains, a count and the 10 most popular. Its quotas differ only in how many lookups they include. A free key answers every field on its organization's first lookups each UTC day, then the basics. Create a key in the [console](https://app.internetdata.io), then pass it in:
+A paid plan answers every field: who uses the address and its abuse contact, the VPN, proxy, hosting and CDN flags and the provider and confidence behind each, the bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the rows behind them, including whose bot uses the address and whether its operator vouches for it, whether a request's user agent is borne out by its address ([below](#a-visitors-user-agent)), the city and the coordinates, the Whois records, and the registered domains that resolve to it (`reverseIp`), a count and the 10 most popular. Its quotas differ only in how many lookups they include. A free key answers every field on its organization's first lookups each UTC day, then the basics. Create a key in the [console](https://app.internetdata.io), then pass it in:
 
 ```swift
 let client = InternetDataClient(apiKey: ProcessInfo.processInfo.environment["INTERNETDATA_API_KEY"]!)
@@ -121,7 +121,7 @@ print(domain.isRegistered)       // true
 print(domain.dns?.mx.first?.host) // on a paid plan
 ```
 
-A paid plan adds an AS's Whois record, the prefixes it announces, its rank, Tier 1 flag, upstreams, peers and downstreams, and the domains it hosts, and a domain's DNS records, the network announcing each of its addresses, the other domains on its first IPv4 address, its organization's IP ranges, whether it's a disposable email domain, what its home page says and links to, and the domains whose home page redirects or links to it. Neither is cached or batched, and `lookup` takes an address alone: it refuses an AS or a domain as `badRequest` before sending anything.
+A paid plan adds an AS's Whois record, the prefixes it announces, its rank, Tier 1 flag, upstreams, peers and downstreams, and the domains it hosts (`reverseAsn`), and a domain's DNS records, the network announcing each of its addresses, the other domains on its first IPv4 address (`reverseIp`), the domains naming it their nameserver (`reverseNs`) or mail server (`reverseMx`), its `company`, its organization's IP ranges, whether it's a disposable email domain, what its home page says and links to, and the domains whose home page redirects or links to it. Neither is cached or batched, and `lookup` takes an address alone: it refuses an AS or a domain as `badRequest` before sending anything. Since 4.1.0 `hostedDomains` on an address or an AS and `cohostedDomains` on a domain are deprecated: they still read as before, equal to `reverseIp` or `reverseAsn`, and go in the next major version.
 
 ### Your plan and usage
 
