@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.1.0 - 2026-12-03
+
+### Features
+
+- Add reverse_ip, reverse_asn, reverse_ns, reverse_mx and a domain's company; deprecate hosted_domains and cohosted_domains ([`0637334`](https://github.com/internetdata/sdk-swift/commit/0637334d053f867d499b9f8c11184400f8ed1449))
+
 ## 4.0.0 - 2026-11-29
 
 ### Breaking changes
