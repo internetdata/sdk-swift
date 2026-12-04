@@ -30,12 +30,13 @@ Requires Swift 6.1 or newer, and macOS 13, iOS 16, tvOS 16, watchOS 9 or visionO
 
 ## Usage
 
-**No API key needed to try it.** A lookup without one answers the basics: the address's country, its AS, its reverse DNS name, and the Tor, relay and anycast flags. The address's company and its abuse contact are not in the basics: they are a free key's full answers' or a paid plan's. A free key answers more ([below](#with-an-api-key)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup throws `quotaExceeded` until the quota resets ([below](#when-your-quota-is-spent)). The Data plan answers every field, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
 
 ```swift
+import Foundation
 import InternetData
 
-let client = InternetDataClient()
+let client = InternetDataClient(apiKey: ProcessInfo.processInfo.environment["INTERNETDATA_API_KEY"]!)
 
 let result = try await client.lookup("146.70.116.130")
 print(result.location.country)   // AT
@@ -43,17 +44,15 @@ print(result.asn.name)           // M247 Europe SRL
 print(result.isTor)              // false
 ```
 
-### With an API key
+### Every field
 
-A paid plan answers every field: who uses the address and its abuse contact, the VPN, proxy, hosting and CDN flags and the provider and confidence behind each, the bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the rows behind them, including whose bot uses the address and whether its operator vouches for it, whether a request's user agent is borne out by its address ([below](#a-visitors-user-agent)), the city and the coordinates, the Whois records, and the registered domains that resolve to it (`reverseIp`), a count and the 10 most popular. Its quotas differ only in how many lookups they include. A free key answers every field on its organization's first lookups each UTC day, then the basics. Create a key in the [console](https://app.internetdata.io), then pass it in:
+The Data plan answers every field: who uses the address and its abuse contact, the VPN, proxy, hosting and CDN flags and the provider and confidence behind each, the bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the rows behind them, including whose bot uses the address and whether its operator vouches for it, whether a request's user agent is borne out by its address ([below](#a-visitors-user-agent)), the city and the coordinates, the Whois records, and the registered domains that resolve to it (`reverseIp`), a count and the 10 most popular. A free key's answer leaves each of them out:
 
 ```swift
-let client = InternetDataClient(apiKey: ProcessInfo.processInfo.environment["INTERNETDATA_API_KEY"]!)
-
 let result = try await client.lookup("146.70.116.130")
-print(result.isVpn)               // Optional(true), on a paid plan
-print(result.vpn?.providerName)   // Optional("Mullvad"), on a paid plan
-print(result.location.city)       // Optional("Vienna"), on a paid plan
+print(result.isVpn)               // Optional(true), on the Data plan
+print(result.vpn?.providerName)   // Optional("Mullvad"), on the Data plan
+print(result.location.city)       // Optional("Vienna"), on the Data plan
 ```
 
 Every setting has a default, and `InternetDataClient.Options` is where you change one:
@@ -62,23 +61,23 @@ Every setting has a default, and `InternetDataClient.Options` is where you chang
 let client = InternetDataClient(options: .init(apiKey: key, concurrency: 32, retries: 4))
 ```
 
-### When your lookups with every field are used up
+### When your quota is spent
 
-Your organization's key has an allowance of lookups with every field: a free key's is the UTC day's, and a paid key's is its quota, or its overage cap where overage is on. Past it the API keeps answering, with the basics and `capReached` true, and a call that reads such an answer throws `quotaExceeded` rather than hand it back, so a program never runs on without the fields it was built on without anyone noticing. The error has status 200, is never retried, and carries the answer in `result`, typed as the call's: `.lookup` for `lookup`, `myIP` and a batch entry, `.asn` for `lookupASN` and `.domain` for `lookupDomain`. No option turns it off, and catching it is how you carry on:
+The API answers a spent quota with a `429` without `Retry-After`: your organization's quota is spent (or a paid key's overage cap is reached), and it lasts until the quota resets, so the call throws `quotaExceeded` and never retries it. A batch holds it as that address's error. An answer that carries `capReached` true (none does today) throws the same kind, so a program never runs on without the fields it was built on without anyone noticing. That error has status 200, is never retried, and carries the answer in `result`, typed as the call's: `.lookup` for `lookup`, `myIP` and a batch entry, `.asn` for `lookupASN` and `.domain` for `lookupDomain`. No option turns it off, and catching it is how you carry on:
 
 ```swift
 do {
     let result = try await client.lookup("146.70.116.130")
     print(result.isVpn ?? false)
 } catch let error as InternetDataError where error.kind == .quotaExceeded {
-    // This organization's lookups with every field are used up; the answer has the basics.
-    if case .lookup(let basics)? = error.result {
-        print(basics.location.country)   // AT
+    // An answer whose capReached is true, thrown with the answer attached.
+    if case .lookup(let capped)? = error.result {
+        print(capped.location.country)   // AT
     }
 }
 ```
 
-A bogon and a call without a key never throw it: neither carries `capReached`. A `quotaExceeded` that is a `429` has no `result`.
+A bogon never throws it. A `quotaExceeded` that is a `429` has no `result`.
 
 ### Your own address
 
@@ -87,11 +86,11 @@ let result = try await client.myIP()
 print(result.ip)   // the address we saw this call come from
 ```
 
-Same answer `lookup` would give for that address, and the same cost against your allowance. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
+Same answer `lookup` would give for that address, and it counts against your organization's quota the same way. It is deliberately not cached: which address you are is the whole question, and a machine that moves between networks would otherwise be told where it used to be.
 
 ### A visitor's user agent
 
-Pass the `User-Agent` header of the request you are deciding on, and with every field the answer carries `userAgent`: the agent it names, what kind of client that is, and whether this address bears it out. A request claiming to be Googlebot from an address Google does not vouch for comes back `spoofed`:
+Pass the `User-Agent` header of the request you are deciding on, and on the Data plan the answer carries `userAgent`: the agent it names, what kind of client that is, and whether this address bears it out. A request claiming to be Googlebot from an address Google does not vouch for comes back `spoofed`:
 
 ```swift
 let result = try await client.lookup(visitorIP, userAgent: userAgentHeader)
@@ -108,7 +107,7 @@ if let ua = result.userAgent {
 let results = try await client.lookupBatch(ips, userAgents: ["66.249.66.1": googlebotHeader])
 ```
 
-An answer is cached per address and user agent, so the same address with another agent, or with none, is a request of its own. An empty user agent is none, and one longer than 1024 characters is sent and cut there by the API. A private or reserved address is answered locally and carries no `userAgent`. An answer with only the basics never carries it.
+An answer is cached per address and user agent, so the same address with another agent, or with none, is a request of its own. An empty user agent is none, and one longer than 1024 characters is sent and cut there by the API. A private or reserved address is answered locally and carries no `userAgent`. A free key's answer never carries it.
 
 ### An AS or a domain
 
@@ -118,10 +117,10 @@ print(asn.name, asn.registry)    // M247 Europe SRL ripe
 
 let domain = try await client.lookupDomain("example.com")
 print(domain.isRegistered)       // true
-print(domain.dns?.mx.first?.host) // on a paid plan
+print(domain.dns?.mx.first?.host) // on the Data plan
 ```
 
-A paid plan adds an AS's Whois record, the prefixes it announces, its rank, Tier 1 flag, upstreams, peers and downstreams, and the domains it hosts (`reverseAsn`), and a domain's DNS records, the network announcing each of its addresses, the other domains on its first IPv4 address (`reverseIp`), the domains naming it their nameserver (`reverseNs`) or mail server (`reverseMx`), its `company`, its organization's IP ranges, whether it's a disposable email domain, what its home page says and links to, and the domains whose home page redirects or links to it. Neither is cached or batched, and `lookup` takes an address alone: it refuses an AS or a domain as `badRequest` before sending anything. Since 4.1.0 `hostedDomains` on an address or an AS and `cohostedDomains` on a domain are deprecated: they still read as before, equal to `reverseIp` or `reverseAsn`, and go in the next major version.
+The Data plan adds an AS's Whois record, the prefixes it announces, its rank, Tier 1 flag, upstreams, peers and downstreams, and the domains it hosts (`reverseAsn`), and a domain's DNS records, the network announcing each of its addresses, the other domains on its first IPv4 address (`reverseIp`), the domains naming it their nameserver (`reverseNs`) or mail server (`reverseMx`), its `company`, its organization's IP ranges, whether it's a disposable email domain, what its home page says and links to, and the domains whose home page redirects or links to it. Neither is cached or batched, and `lookup` takes an address alone: it refuses an AS or a domain as `badRequest` before sending anything. Since 4.1.0 `hostedDomains` on an address or an AS and `cohostedDomains` on a domain are deprecated: they still read as before, equal to `reverseIp` or `reverseAsn`, and go in the next major version.
 
 ### Your plan and usage
 
@@ -130,10 +129,10 @@ let acct = try await client.myEntitlement()
 print(acct.plan.key)          // data_4
 print(acct.plan.name)         // Data, the name to show
 print(acct.usage.requests)    // 580
-print(acct.usage.windowEnd)   // when the allowance resets
+print(acct.usage.windowEnd)   // when the quota resets
 ```
 
-Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against the UTC day on the free plan; it is the same number a lookup is gated on. `hardLimit` is `nil` on an uncapped plan, which is not the same as zero.
+Usage counts against your organization's quota, from `windowStart` to `windowEnd`: the same number a lookup is gated on. `hardLimit` is where answers stop (on the free plan, the quota); `nil` means never, the normal state of a paid plan with no overage cap, which is not the same as zero.
 
 ### Batch lookup
 
@@ -152,7 +151,7 @@ for (ip, outcome) in results {
 }
 ```
 
-Results are keyed by address, in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address answered with only the basics (`capReached` true) fails the same way: its value is the `quotaExceeded` error, with the answer in `error.result`, and `results.values` leaves it out. `results["8.8.8.8"]` gets one back on its own, and `results.keys` is the order you passed in.
+Results are keyed by address, in the order you first listed each one, so duplicates in your list collapse into a single entry and one address failing never loses the rest: it carries its error as its value, with the status the API would have given that address on its own. An address the API refused with a `429`, or whose chunk it refused, fails the same way: its value is the `quotaExceeded` error, and so is an address answered with `capReached` true (none does today), with the answer in `error.result`. `results.values` leaves either out. `results["8.8.8.8"]` gets one back on its own, and `results.keys` is the order you passed in.
 
 How many chunks are in flight at once, how many times a failed chunk is retried, and how long each attempt at a chunk may take, are configurable per call:
 
@@ -165,7 +164,7 @@ let results = try await client.lookupBatch(manyIps, options: .init(concurrency: 
 Answers are cached by default, so repeat lookups of the same address are free:
 
 ```swift
-let client = InternetDataClient()
+let client = InternetDataClient(apiKey: key)
 
 let result = try await client.lookup("146.70.116.130")
 print(result.asn.name)    // M247 Europe SRL, API request
@@ -177,11 +176,11 @@ print(result2.asn.name)   // M247 Europe SRL, no API request, result was cached
 You can change the default cache variables (max size, TTL, etc) on initialization, or even disable it:
 
 ```swift
-let client = InternetDataClient(options: .init(cache: .init(maxEntries: 50_000, ttl: .seconds(6 * 3600))))
-let clientNoCache = InternetDataClient(options: .init(cache: nil))
+let client = InternetDataClient(options: .init(apiKey: key, cache: .init(maxEntries: 50_000, ttl: .seconds(6 * 3600))))
+let clientNoCache = InternetDataClient(options: .init(apiKey: key, cache: nil))
 ```
 
-An answer with `capReached` true is cached for a minute at most, so the next day's full answers or a raised cap reach you within a minute, and each hit throws `quotaExceeded` again: a busy address costs one request a minute, never one per call.
+An answer with `capReached` true (none does today) is cached for a minute at most, and each hit throws `quotaExceeded` again: a busy address costs one request a minute, never one per call.
 
 ### Private and reserved addresses
 
@@ -222,7 +221,7 @@ do {
 
 `kind` is one of `badRequest`, `unauthorized`, `forbidden`, `rateLimited`, `quotaExceeded`, `serverError` or `network`. A database call's `message` is the API's `rc`, such as `NOT_LICENSED`.
 
-Note that `rateLimited` and `quotaExceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, so retrying later works; but one without it is `quotaExceeded`, such as when the day's lookups without a key from your address are used up and a free key answers more. The library retries rate limits for you, waiting as long as the API asks, but never `quotaExceeded`. A key past its organization's allowance is never answered with a 429: it gets the basics with `capReached`, and that answer throws `quotaExceeded` too, with the answer as `error.result` ([above](#when-your-lookups-with-every-field-are-used-up)).
+Note that `rateLimited` and `quotaExceeded` both arrive as HTTP 429 and are not the same thing. A rate limit carries `Retry-After`, so retrying later works; a spent quota is a 429 without it, which is `quotaExceeded`. The library retries rate limits for you, waiting as long as the API asks, but never `quotaExceeded`. An answer with `capReached` true (none does today) throws `quotaExceeded` too, with the answer as `error.result` ([above](#when-your-quota-is-spent)).
 
 Each attempt is abandoned after 30 seconds by default (`timeout` on the options), which fails as a retryable `network` error. A download is timed only until object storage starts answering, so a large file is never cut off. One call can set its own, longer or shorter - `lookup`, `myIP`, `lookupASN`, `lookupDomain`, `myEntitlement`, a batch, every `oauth` method, and every `client.database` call but the transfers:
 
@@ -393,14 +392,14 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-The basics leave out `isVpn`, the proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the detail behind them, the company and the abuse contact, the Whois records and the paid members inside `location` and `asn`, such as `location.city` and `asn.type`; an answer to a key carries `capReached`, true once its organization's allowance is used and the answer has the basics ([above](#when-your-lookups-with-every-field-are-used-up)). Every member an answer can leave out is `Optional`, where `nil` means "not in this answer" rather than "checked, and no". Since 4.0.0 that includes the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, `asn.type`, `company` and `abuse`, which read `false`, `""` and an empty object through 3.5.0. One the answer carries reads as served, and a `null` where the API allows none is still an answer the call cannot read.
+A free key's answers are the basics, which leave out `isVpn`, the proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the detail behind them, the company and the abuse contact, the Whois records and the paid members inside `location` and `asn`, such as `location.city` and `asn.type`; every answer carries `capReached`, which is always false and stays for the clients that read it ([above](#when-your-quota-is-spent)). Every member an answer can leave out is `Optional`, where `nil` means "not in this answer" rather than "checked, and no". Since 4.0.0 that includes the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, `asn.type`, `company` and `abuse`, which read `false`, `""` and an empty object through 3.5.0. One the answer carries reads as served, and a `null` where the API allows none is still an answer the call cannot read.
 
 ```swift
 result.isHosting ?? false   // when you only want the flag
 result.isHosting == nil     // in the basics: not in this answer
 result.location.city == nil // the same, inside a shared object
 result.company == nil       // no company in the answer, as in the basics
-result.capReached == false  // a key's answer with every field; a capped one threw
+result.capReached == false  // on every answer; a true one throws
 ```
 
 ### A value the API adds

@@ -17,47 +17,46 @@ public struct AsnLookupResult: Sendable, Hashable {
     public let allocated: String
     /// Its operator's domain.
     public let domain: String
-    /// The kind of network it runs. On a paid plan or a free key's full answers.
+    /// The kind of network it runs. On the Data plan.
     public let type: String?
-    /// The IPv4 addresses it announces. On a paid plan or a free key's full answers.
+    /// The IPv4 addresses it announces. On the Data plan.
     public let numIps: Int?
-    /// The IPv4 prefixes it announces. On a paid plan or a free key's full answers.
+    /// The IPv4 prefixes it announces. On the Data plan.
     public let numPrefixes4: Int?
-    /// The IPv6 prefixes it announces. On a paid plan or a free key's full answers.
+    /// The IPv6 prefixes it announces. On the Data plan.
     public let numPrefixes6: Int?
-    /// Its announcements RPKI calls valid. On a paid plan or a free key's full answers.
+    /// Its announcements RPKI calls valid. On the Data plan.
     public let rpkiValid: Int?
-    /// Its announcements RPKI calls invalid. On a paid plan or a free key's full answers.
+    /// Its announcements RPKI calls invalid. On the Data plan.
     public let rpkiInvalid: Int?
-    /// Its announcements with no RPKI record. On a paid plan or a free key's full answers.
+    /// Its announcements with no RPKI record. On the Data plan.
     public let rpkiNotFound: Int?
     /// Its ASN Whois record, every column, empty where the registry states
-    /// nothing. On a paid plan or a free key's full answers.
+    /// nothing. On the Data plan.
     public let whois: [String: String]?
-    /// What it announces, IPv4 then IPv6, up to 20000 a family. On a paid plan
-    /// or a free key's full answers.
+    /// What it announces, IPv4 then IPv6, up to 20000 a family. On the Data plan.
     public let prefixes: [AsnPrefix]?
     /// Its rank in ASN Extended by customer cone, 1 the largest; 0 for an AS
-    /// seen in no AS path. On a paid plan or a free key's full answers.
+    /// seen in no AS path. On the Data plan.
     public let rank: Int?
     /// Whether it is one of the transit-free networks at the top of the
-    /// hierarchy. On a paid plan or a free key's full answers.
+    /// hierarchy. On the Data plan.
     public let tier1: Bool?
-    /// How many AS numbers it gets transit from. On a paid plan or a free key's full answers.
+    /// How many AS numbers it gets transit from. On the Data plan.
     public let numUpstreams: Int?
-    /// Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
+    /// Those AS numbers, ascending, up to 20000. On the Data plan.
     public let upstreams: [Int]?
     /// How many AS numbers it exchanges its own and its customers' routes with.
-    /// On a paid plan or a free key's full answers.
+    /// On the Data plan.
     public let numPeers: Int?
-    /// Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
+    /// Those AS numbers, ascending, up to 20000. On the Data plan.
     public let peers: [Int]?
-    /// How many AS numbers it provides transit to. On a paid plan or a free key's full answers.
+    /// How many AS numbers it provides transit to. On the Data plan.
     public let numDownstreams: Int?
-    /// Those AS numbers, ascending, up to 20000. On a paid plan or a free key's full answers.
+    /// Those AS numbers, ascending, up to 20000. On the Data plan.
     public let downstreams: [Int]?
     /// How many registered domains it hosts, and the 10 most popular, from Reverse ASN.
-    /// On a paid plan or a free key's full answers.
+    /// On the Data plan.
     public let reverseAsn: ReverseAsn?
     /// What ``reverseAsn`` was called before 2026-12-02, served beside it and equal to it. Removed in
     /// the next major version.
@@ -66,11 +65,11 @@ public struct AsnLookupResult: Sendable, Hashable {
     /// What ``hostedDomains`` reads. Stored apart because assigning a deprecated property in the
     /// initializer would warn.
     let legacyHostedDomains: AsnHostedDomains?
-    /// On every answer to a key, and on no other: `false` while the answer has every
-    /// field, `true` once its organization's allowance is used up and the answer has
-    /// the basics: a free key's full lookups for the UTC day, or a paid key's quota or
-    /// overage cap. A call raises ``InternetDataErrorKind/quotaExceeded`` for a `true`
-    /// one, carrying the answer as ``InternetDataError/result``.
+    /// On every answer, `false`: a key past its organization's quota, or a paid key's
+    /// overage cap, is refused with a `429` rather than answered, and the member stays
+    /// for the clients that read it. A call raises
+    /// ``InternetDataErrorKind/quotaExceeded`` for a `true` one, carrying the answer as
+    /// ``InternetDataError/result``.
     public let capReached: Bool?
 }
 

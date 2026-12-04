@@ -8,7 +8,7 @@ import OpenAPIRuntime
 /// the wait the API asked for rather than one the library invented.
 ///
 /// `result` is set only on the ``InternetDataErrorKind/quotaExceeded`` an answer
-/// raised: the answer itself, with the basics.
+/// raised (one whose `cap_reached` is true, which none is today): the answer itself.
 public struct InternetDataError: Error, Sendable, Hashable {
     public let kind: InternetDataErrorKind
     /// A lookup refusal's `error`, or a database refusal's `rc`, when the API
@@ -19,8 +19,8 @@ public struct InternetDataError: Error, Sendable, Hashable {
     /// The server-supplied wait, taken from `Retry-After`.
     public let retryAfter: Duration?
     /// The answer a call raised ``InternetDataErrorKind/quotaExceeded`` for, typed
-    /// as that call's: the basics, so a catch can carry on with them. `nil` on
-    /// every other error, a `429` that is a spent quota included.
+    /// as that call's, so a catch can carry on with it. `nil` on every other error,
+    /// a `429` that is a spent quota included.
     public let result: CappedAnswer?
 
     /// Whether retrying this exact request could succeed.
@@ -55,12 +55,11 @@ public enum CappedAnswer: Sendable, Hashable {
 /// ``rateLimited`` and ``quotaExceeded`` both arrive as HTTP 429 and are NOT the
 /// same thing. A rate limit is the API protecting itself and carries
 /// `Retry-After`; retrying works. A spent quota carries no such header and
-/// retrying will not help until the window rolls over or the limit is raised.
-/// The header is the only thing that distinguishes them.
+/// retrying will not help until the quota resets or a paid plan's overage cap is
+/// raised. The header is the only thing that distinguishes them.
 ///
-/// ``quotaExceeded`` is also what an answer with `cap_reached` true raises: the
-/// organization's lookups with every field are used up and the answer has the
-/// basics, carried as ``InternetDataError/result``. Status 200, never retried.
+/// ``quotaExceeded`` is also what an answer with `cap_reached` true raises (none
+/// does today), carried as ``InternetDataError/result``. Status 200, never retried.
 public enum InternetDataErrorKind: String, Sendable, Hashable, CaseIterable {
     case badRequest = "bad_request"
     case unauthorized = "unauthorized"
@@ -71,17 +70,16 @@ public enum InternetDataErrorKind: String, Sendable, Hashable, CaseIterable {
     case network = "network"
 }
 
-/// An answer that says whether it has every field.
+/// An answer that carries `cap_reached`.
 protocol CapCarrying: Sendable {
-    /// `true` on an answer with the basics, once the organization's lookups with
-    /// every field are used up.
+    /// The answer's `cap_reached`, `false` on every answer today.
     var capReached: Bool? { get }
     var capped: CappedAnswer { get }
 }
 
 extension CapCarrying {
-    /// This answer, or the ``InternetDataErrorKind/quotaExceeded`` it raises when it
-    /// has the basics.
+    /// This answer, or the ``InternetDataErrorKind/quotaExceeded`` it raises when its
+    /// `capReached` is true.
     func raisingWhenCapped() throws -> Self {
         guard capReached == true else {
             return self
@@ -130,7 +128,7 @@ extension InternetDataError {
         let retryAfter = parseRetryAfter(headers[.retryAfter])
 
         if status == 429 {
-            // Present means transient, absent means an allowance is spent.
+            // Present means transient, absent means the quota is spent.
             // Nothing else in the response separates the two.
             guard let retryAfter else {
                 return InternetDataError(kind: .quotaExceeded, message: message, status: status)
@@ -151,7 +149,7 @@ extension InternetDataError {
 
     /// A per-entry failure inside a successful batch: the status the single
     /// lookup would have answered, and its message, with no headers at all - so
-    /// a 429 here is a spent allowance, which is the only kind the API puts in
+    /// a 429 here is a spent quota, which is the only kind the API puts in
     /// an entry.
     static func fromEntry(status: Int, message: String) -> InternetDataError {
         from(status: status, headers: HTTPFields(), body: [], fallback: message)
@@ -230,7 +228,7 @@ private struct ErrorEnvelope: Decodable {
 ///
 /// Anything else - a sign, a fraction, a word, a zone other than GMT, a date
 /// naming a day that does not exist - is no wait at all, and so is a count past
-/// `Int.max`, which makes its 429 a spent allowance rather than a throttle.
+/// `Int.max`, which makes its 429 a spent quota rather than a throttle.
 func parseRetryAfter(_ value: String?) -> Duration? {
     guard let text = value?.trimmingCharacters(in: .whitespaces), !text.isEmpty else {
         return nil

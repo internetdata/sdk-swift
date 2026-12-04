@@ -3,8 +3,9 @@
 /// Keyed by address rather than positional, so duplicates in the input collapse
 /// to a single request and you never have to line two lists up. An address that
 /// failed carries its error as its value, so one bad entry cannot lose the rest
-/// of the answers. An entry answered with `capReached` true is a failure too:
-/// ``InternetDataErrorKind/quotaExceeded``, carrying its answer, with the basics, as
+/// of the answers. An entry the API refused with a `429` is a failure whose kind is
+/// ``InternetDataErrorKind/quotaExceeded``, and so is an entry answered with
+/// `capReached` true (none today), which carries its answer as
 /// ``InternetDataError/result``.
 ///
 /// `Dictionary` makes no promise about iteration order and Swift has no ordered
@@ -44,7 +45,7 @@ public struct BatchResults: Sendable, Hashable {
     }
 
     /// An entry's outcome: its answer, or ``InternetDataErrorKind/quotaExceeded``
-    /// carrying it when it has the basics.
+    /// carrying it when its `capReached` is true.
     static func outcome(of answer: LookupResult) -> Outcome {
         answer.capReached == true ? .failure(.capped(answer.capped)) : .success(answer)
     }

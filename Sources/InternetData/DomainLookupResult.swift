@@ -13,20 +13,20 @@ public struct DomainLookupResult: Sendable, Hashable {
     public let domain: String
     /// In Domain List: a registered domain.
     public let isRegistered: Bool
-    /// In Disposable Domain. On a paid plan or a free key's full answers.
+    /// In Disposable Domain. On the Data plan.
     public let isDisposable: Bool?
     public let hasA: Bool
     public let hasAaaa: Bool
     public let hasMx: Bool
     public let hasNs: Bool
     public let hasCname: Bool
-    /// Its records in Domain DNS, up to 100 a type. On a paid plan or a free key's full answers.
+    /// Its records in Domain DNS, up to 100 a type. On the Data plan.
     public let dns: DomainDns?
     /// The network announcing each address in `dns.a` and then `dns.aaaa`, from
-    /// IP ASN; empty where it resolves to none. On a paid plan or a free key's full answers.
+    /// IP ASN; empty where it resolves to none. On the Data plan.
     public let hosting: [DomainHost]?
-    /// The other registered domains on its first IPv4 address, from Reverse IP. On a paid
-    /// plan or a free key's full answers.
+    /// The other registered domains on its first IPv4 address, from Reverse IP. On the
+    /// Data plan.
     public let reverseIp: DomainReverseIp?
     /// What ``reverseIp`` was called before 2026-12-02, served beside it and equal to it. Removed in
     /// the next major version.
@@ -35,34 +35,28 @@ public struct DomainLookupResult: Sendable, Hashable {
     /// What ``cohostedDomains`` reads. Stored apart because assigning a deprecated property in the
     /// initializer would warn.
     let legacyCohostedDomains: CohostedDomains?
-    /// The registered domains using it as their nameserver, from Reverse NS. On a paid plan or a
-    /// free key's full answers.
+    /// The registered domains using it as their nameserver, from Reverse NS. On the Data plan.
     public let reverseNs: DomainReverseNs?
-    /// The registered domains using it as their mail server, from Reverse MX. On a paid plan or a
-    /// free key's full answers.
+    /// The registered domains using it as their mail server, from Reverse MX. On the Data plan.
     public let reverseMx: DomainReverseMx?
     /// The company IP Company names by the domain, else by its registrable domain: the same company an
-    /// address lookup shows for its addresses. On a paid plan or a free key's full answers.
+    /// address lookup shows for its addresses. On the Data plan.
     public let company: DomainCompany?
-    /// The organization's IP ranges, from Domain IP Ranges. On a paid plan
-    /// or a free key's full answers.
+    /// The organization's IP ranges, from Domain IP Ranges. On the Data plan.
     public let ipRanges: DomainIpRanges?
-    /// Disposable Domain's row, empty when `isDisposable` is false. On a paid plan
-    /// or a free key's full answers.
+    /// Disposable Domain's row, empty when `isDisposable` is false. On the Data plan.
     public let disposable: DisposableDetail?
-    /// What our crawl last read of its own home page. On a paid plan or a free key's full answers.
+    /// What our crawl last read of its own home page. On the Data plan.
     public let web: DomainWeb?
-    /// The registered domains whose home page redirects to it. On a paid plan
-    /// or a free key's full answers.
+    /// The registered domains whose home page redirects to it. On the Data plan.
     public let redirects: DomainRedirects?
-    /// The registered domains whose home page links to it. On a paid plan
-    /// or a free key's full answers.
+    /// The registered domains whose home page links to it. On the Data plan.
     public let backlinks: DomainBacklinks?
-    /// On every answer to a key, and on no other: `false` while the answer has every
-    /// field, `true` once its organization's allowance is used up and the answer has
-    /// the basics: a free key's full lookups for the UTC day, or a paid key's quota or
-    /// overage cap. A call raises ``InternetDataErrorKind/quotaExceeded`` for a `true`
-    /// one, carrying the answer as ``InternetDataError/result``.
+    /// On every answer, `false`: a key past its organization's quota, or a paid key's
+    /// overage cap, is refused with a `429` rather than answered, and the member stays
+    /// for the clients that read it. A call raises
+    /// ``InternetDataErrorKind/quotaExceeded`` for a `true` one, carrying the answer as
+    /// ``InternetDataError/result``.
     public let capReached: Bool?
 }
 

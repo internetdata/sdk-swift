@@ -5,7 +5,7 @@ public struct CacheOptions: Sendable, Hashable {
     /// Maximum number of addresses held. Default 10000.
     public var maxEntries: Int
     /// How long an answer stays fresh. Default 1 hour. An answer with `capReached`
-    /// true stays at most a minute, and each hit raises
+    /// true (none today) stays at most a minute, and each hit raises
     /// ``InternetDataErrorKind/quotaExceeded`` again.
     public var ttl: Duration
 
@@ -81,8 +81,7 @@ actor ResultCache {
         entries[ip]?.expires
     }
 
-    // A capped answer, one past a free key's full answers for the day or a paid
-    // key's quota or cap, ends with an upgrade, a raised cap or a new window, so it
+    // A capped answer ends with an upgrade, a raised overage cap or a new window, so it
     // stays a minute at most rather than the TTL. It is still cached, or a busy
     // process would send every repeat to the API; each hit raises again.
     private func life(of result: LookupResult) -> Duration {

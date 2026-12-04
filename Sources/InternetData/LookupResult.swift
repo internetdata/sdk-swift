@@ -1,15 +1,17 @@
 /// What a lookup answers: what every InternetData database says about one
 /// address, as much of it as your plan shows.
 ///
-/// An **optional** member is one the answer leaves out, which the basics do:
-/// a free key past its full lookups for the UTC day, or a paid key past its quota
-/// or cap, gets an answer with ``capReached`` true, and a call raises
-/// ``InternetDataErrorKind/quotaExceeded`` for it, carrying the answer as
-/// ``InternetDataError/result``. It never means "we could not check", so `nil` and
+/// An **optional** member is one the answer leaves out, which the basics a free key
+/// gets do. It never means "we could not check", so `nil` and
 /// `false` are genuinely different answers: `nil` is "not in this answer", `false`
 /// is "checked, and no". Write `?? false` when you only care whether the address is
 /// flagged, and compare against `nil` when the difference matters. The same holds
 /// inside a shared object: `location.city` and ``Asn/type`` are `nil` in the basics.
+///
+/// A key past its organization's quota is refused with a `429`, which a call raises
+/// as ``InternetDataErrorKind/quotaExceeded``. An answer with ``capReached`` true
+/// (none does today) raises it too, carrying the answer as
+/// ``InternetDataError/result``.
 ///
 /// A detail object that is present but empty means the flag above it is false,
 /// and Web IP's list is empty when ``isWeb`` is. A populated one always carries
@@ -22,54 +24,48 @@ public struct LookupResult: Sendable, Hashable {
     /// Reserved space, answered from the address alone. A bogon never reaches
     /// the network: the client answers it in the shape the API does.
     public let isBogon: Bool
-    /// In VPN IP: a VPN service's server. On a paid plan or a free key's full answers.
+    /// In VPN IP: a VPN service's server. On the Data plan.
     public let isVpn: Bool?
     /// In Tor IP: a Tor exit.
     public let isTor: Bool
     /// In Relay IP: an anonymizing relay such as iCloud Private Relay.
     public let isRelay: Bool
-    /// In Residential Proxy IP's 90-day window. On a paid plan or a free key's full answers.
+    /// In Residential Proxy IP's 90-day window. On the Data plan.
     public let isResproxy: Bool?
-    /// In Datacenter Proxy IP's 90-day window. On a paid plan or a free key's full answers.
+    /// In Datacenter Proxy IP's 90-day window. On the Data plan.
     public let isDcproxy: Bool?
-    /// In Mobile Proxy IP's 90-day window. On a paid plan or a free key's full answers.
+    /// In Mobile Proxy IP's 90-day window. On the Data plan.
     public let isMobproxy: Bool?
     /// In Public Proxy IP: a public proxy listens here, or its traffic left
-    /// from here. On a paid plan or a free key's full answers.
+    /// from here. On the Data plan.
     public let isPubproxy: Bool?
-    /// In Hosting IP: a hosting or cloud network. On a paid plan or a free key's full answers.
+    /// In Hosting IP: a hosting or cloud network. On the Data plan.
     public let isHosting: Bool?
-    /// In CDN IP: a content delivery network. On a paid plan or a free key's full answers.
+    /// In CDN IP: a content delivery network. On the Data plan.
     public let isCdn: Bool?
     /// In Bot IP: an automated client's address, such as a search engine's or an
     /// AI company's crawler, an uptime monitor, an internet scanner or a webhook
-    /// sender. ``bot`` says whose. On a paid plan or a free key's full answers.
+    /// sender. ``bot`` says whose. On the Data plan.
     public let isBot: Bool?
     /// In Anycast IP: announced from many places at once.
     public let isAnycast: Bool
-    /// In Carrier IP: a mobile carrier's address space. On a paid plan or a free
-    /// key's full answers.
+    /// In Carrier IP: a mobile carrier's address space. On the Data plan.
     public let isCarrier: Bool?
-    /// In Satellite IP: a satellite operator's address space. On a paid plan or a
-    /// free key's full answers.
+    /// In Satellite IP: a satellite operator's address space. On the Data plan.
     public let isSatellite: Bool?
-    /// In SSH IP: an SSH server answered here. On a paid plan or a free key's full
-    /// answers.
+    /// In SSH IP: an SSH server answered here. On the Data plan.
     public let isSsh: Bool?
-    /// In SMTP IP: a mail server answered here. On a paid plan or a free key's full
-    /// answers.
+    /// In SMTP IP: a mail server answered here. On the Data plan.
     public let isSmtp: Bool?
-    /// In Web IP: a web server answered here on port 80 or 443. On a paid plan or a
-    /// free key's full answers.
+    /// In Web IP: a web server answered here on port 80 or 443. On the Data plan.
     public let isWeb: Bool?
-    /// In DNS Resolver IP: an open DNS resolver answered here. On a paid plan or a
-    /// free key's full answers.
+    /// In DNS Resolver IP: an open DNS resolver answered here. On the Data plan.
     public let isDnsResolver: Bool?
-    /// In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a
-    /// paid plan or a free key's full answers.
+    /// In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On the
+    /// Data plan.
     public let isBittorrent: Bool?
 
-    /// VPN IP's row, empty when `isVpn` is false. On a paid plan or a free key's full answers.
+    /// VPN IP's row, empty when `isVpn` is false. On the Data plan.
     public let vpn: ClassDetail?
     /// Tor IP's row, empty when `isTor` is false.
     public let tor: ClassDetail
@@ -81,7 +77,7 @@ public struct LookupResult: Sendable, Hashable {
     public let pubproxy: PubproxyDetail?
     public let hosting: ClassDetail?
     public let cdn: ClassDetail?
-    /// Bot IP's row, empty when ``isBot`` is false. On a paid plan or a free key's full answers.
+    /// Bot IP's row, empty when ``isBot`` is false. On the Data plan.
     public let bot: BotDetail?
     public let carrier: CarrierDetail?
     public let satellite: SatelliteDetail?
@@ -96,18 +92,16 @@ public struct LookupResult: Sendable, Hashable {
     public let location: Location
     /// The network announcing the address. Every answer carries it.
     public let asn: Asn
-    /// Who uses the address. On a paid plan or a free key's full answers; `nil`
-    /// without them.
+    /// Who uses the address. On the Data plan; `nil` on a free key.
     public let company: Company?
     /// The name the address's reverse DNS record points to, empty when it has none.
     public let hostname: String
-    /// Where to report abuse from the address. On a paid plan or a free key's full
-    /// answers; `nil` without them.
+    /// Where to report abuse from the address. On the Data plan; `nil` on a free key.
     public let abuse: AbuseContact?
     public let whois: Whois?
     public let rwhois: Rwhois?
     /// How many registered domains resolve to the address, and the 10 most popular, from Reverse IP.
-    /// On a paid plan or a free key's full answers; `nil` without them.
+    /// On the Data plan; `nil` on a free key.
     public let reverseIp: ReverseIp?
     /// What ``reverseIp`` was called before 2026-12-02, served beside it and equal to it. Removed in
     /// the next major version.
@@ -117,15 +111,14 @@ public struct LookupResult: Sendable, Hashable {
     /// initializer would warn.
     let legacyHostedDomains: HostedDomains?
     /// The agent the lookup's `userAgent` names and whether this address bears
-    /// it out, when one was sent, on a paid plan or a free key's full answers. `nil` when none
-    /// was, and on a bogon, which is answered locally.
+    /// it out, when one was sent, on the Data plan. `nil` when none was, and on a
+    /// bogon, which is answered locally.
     public let userAgent: UserAgentVerdict?
-    /// On every answer to a key, and on no other: `false` while the answer has every
-    /// field, `true` once its organization's allowance is used up and the answer has
-    /// the basics: a free key's full lookups for the UTC day, or a paid key's quota or
-    /// overage cap. A call raises ``InternetDataErrorKind/quotaExceeded`` for a `true`
-    /// one, carrying the answer as ``InternetDataError/result``. A paid key's lookups
-    /// answered past its cap are not billed.
+    /// On every answer, `false`: a key past its organization's quota, or a paid key's
+    /// overage cap, is refused with a `429` rather than answered, and the member stays
+    /// for the clients that read it. A call raises
+    /// ``InternetDataErrorKind/quotaExceeded`` for a `true` one, carrying the answer as
+    /// ``InternetDataError/result``.
     public let capReached: Bool?
 }
 
@@ -425,7 +418,7 @@ public struct UserAgentVerdict: Sendable, Hashable {
 }
 
 /// Where the address is. The first ten members are on every plan, an empty
-/// string where unknown; the rest are on a paid plan or a free key's full answers.
+/// string where unknown; the rest are on the Data plan.
 public struct Location: Sendable, Hashable {
     /// The continent code, e.g. `EU`.
     public let continent: String
@@ -471,8 +464,7 @@ public struct Asn: Sendable, Hashable {
     public let name: String
     /// The AS operator's own domain.
     public let domain: String
-    /// The kind of network it runs. On a paid plan or a free key's full answers; `nil`
-    /// without them.
+    /// The kind of network it runs. On the Data plan; `nil` on a free key.
     public let type: String?
     /// The announced prefix covering the address.
     public let prefix: String
@@ -487,10 +479,9 @@ public struct Asn: Sendable, Hashable {
 public struct Company: Sendable, Hashable {
     public let name: String
     public let domain: String
-    /// `hosting`, `isp`, `business`, `education` or `government`. On a paid plan
-    /// or a free key's full answers.
+    /// `hosting`, `isp`, `business`, `education` or `government`. On the Data plan.
     public let type: String?
-    /// ISO 3166 country code. On a paid plan or a free key's full answers.
+    /// ISO 3166 country code. On the Data plan.
     public let country: String?
 }
 

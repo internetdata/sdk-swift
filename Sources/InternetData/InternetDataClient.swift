@@ -114,11 +114,12 @@ public struct InternetDataClient: Sendable {
     /// ``lookupDomain(_:retries:timeout:)``, since this call refuses one as
     /// ``InternetDataErrorKind/badRequest`` before sending anything.
     ///
-    /// An answer with ``LookupResult/capReached`` true, fresh or from the cache,
-    /// throws ``InternetDataErrorKind/quotaExceeded``: the organization's lookups
-    /// with every field are used up. It is never retried, status 200, and the answer
-    /// with the basics is the error's ``InternetDataError/result``. No option turns
-    /// that off; catch the error to carry on.
+    /// The API answers a spent quota with a `429`, which throws
+    /// ``InternetDataErrorKind/quotaExceeded`` and is never retried. An answer with
+    /// ``LookupResult/capReached`` true (none does today), fresh or from the cache,
+    /// throws the same kind: status 200, never retried, and the answer is the error's
+    /// ``InternetDataError/result``. No option turns that off; catch the error to
+    /// carry on.
     ///
     /// - Parameters:
     ///   - retries: Overrides the client's retry count for this call.
@@ -133,7 +134,7 @@ public struct InternetDataClient: Sendable {
 
     /// Classify one address for a request whose `User-Agent` is `userAgent`.
     ///
-    /// As ``lookup(_:retries:timeout:)``, and with every field the answer carries
+    /// As ``lookup(_:retries:timeout:)``, and on the Data plan the answer carries
     /// ``LookupResult/userAgent``: the agent it names and whether this address
     /// bears it out. Cached apart from the address's answer without one, and
     /// from another agent's. A `nil` or empty one is none, and a bogon, answered
@@ -225,7 +226,7 @@ public struct InternetDataClient: Sendable {
     /// Look up the address this client is calling from.
     ///
     /// The same answer ``lookup(_:retries:timeout:)`` would give for that address, at
-    /// the same cost against your allowance. The address is the one our edge
+    /// the same cost against your organization's quota. The address is the one our edge
     /// observed, so a call made through a proxy or a VPN reports the exit it
     /// left through - usually the point of asking.
     ///
@@ -233,8 +234,8 @@ public struct InternetDataClient: Sendable {
     /// address this is IS the question: a machine that moves between networks
     /// would otherwise be told where it used to be.
     ///
-    /// An answer with ``LookupResult/capReached`` true throws
-    /// ``InternetDataErrorKind/quotaExceeded``, as ``lookup(_:retries:timeout:)``'s does.
+    /// A spent quota and an answer with ``LookupResult/capReached`` true throw
+    /// ``InternetDataErrorKind/quotaExceeded``, as ``lookup(_:retries:timeout:)``'s do.
     ///
     /// - Parameters:
     ///   - retries: Overrides the client's retry count for this call.
@@ -273,9 +274,10 @@ public struct InternetDataClient: Sendable {
     /// paid one its ASN Whois record and the prefixes it announces.
     ///
     /// Sent as given and never cached; an AS no database knows answers its
-    /// number with empty values. An answer with ``AsnLookupResult/capReached`` true
-    /// throws ``InternetDataErrorKind/quotaExceeded``, as ``lookup(_:retries:timeout:)``'s
-    /// does, carrying the answer as ``CappedAnswer/asn(_:)``.
+    /// number with empty values. A spent quota throws
+    /// ``InternetDataErrorKind/quotaExceeded``, as ``lookup(_:retries:timeout:)``'s
+    /// does, and so does an answer with ``AsnLookupResult/capReached`` true (none
+    /// today), carrying the answer as ``CappedAnswer/asn(_:)``.
     ///
     /// - Parameters:
     ///   - retries: Overrides the client's retry count for this call.
@@ -306,10 +308,10 @@ public struct InternetDataClient: Sendable {
     ///
     /// Sent as given, escaped for the path, and never cached. The API reads an
     /// internationalized name and answers under its punycode spelling, and
-    /// refuses what it cannot read as a domain as a bad request. An answer with
-    /// ``DomainLookupResult/capReached`` true throws ``InternetDataErrorKind/quotaExceeded``,
-    /// as ``lookup(_:retries:timeout:)``'s does, carrying the answer as
-    /// ``CappedAnswer/domain(_:)``.
+    /// refuses what it cannot read as a domain as a bad request. A spent quota
+    /// throws ``InternetDataErrorKind/quotaExceeded``, as ``lookup(_:retries:timeout:)``'s
+    /// does, and so does an answer with ``DomainLookupResult/capReached`` true (none
+    /// today), carrying the answer as ``CappedAnswer/domain(_:)``.
     ///
     /// - Parameters:
     ///   - retries: Overrides the client's retry count for this call.
@@ -341,15 +343,12 @@ public struct InternetDataClient: Sendable {
     /// address you are calling FROM, the other is what the key you are calling
     /// WITH may spend.
     ///
-    /// Unlike a lookup there is no useful unauthenticated answer, so a client
-    /// built without an API key gets an unauthorized error rather than a
-    /// partial one.
+    /// This call needs an API key: it is about the key's own organization.
     ///
-    /// Usage counts against the ALLOWANCE WINDOW - on a paid plan the
-    /// anniversary of the subscription, not the calendar month and not the
-    /// billing period, and on the free plan the UTC day - and it is the
-    /// same number a lookup is gated on. It can lag by a few seconds, because
-    /// requests are counted in memory and flushed in aggregate.
+    /// Usage counts against your organization's quota, from `windowStart` to
+    /// `windowEnd`, and it is the same number a lookup is gated on. It can lag by a
+    /// few seconds, because requests are counted in memory and flushed in
+    /// aggregate.
     ///
     /// Deliberately NOT cached: the whole point is what has been spent, and a
     /// cached answer is a wrong one within seconds of the next request.
@@ -386,11 +385,13 @@ public struct InternetDataClient: Sendable {
     /// error as its value, so one bad entry cannot lose the rest of the answers:
     /// the API reports a per-entry failure with the status the single lookup
     /// would have answered, and a chunk that fails as a whole marks every
-    /// address in it. An entry answered with ``LookupResult/capReached`` true, fresh
-    /// or from the cache, is its own ``InternetDataErrorKind/quotaExceeded``, carrying
-    /// the answer as ``InternetDataError/result``, as a lookup's is. The batch endpoint needs a paid plan: without a key every
-    /// address in a request of two or more carries an unauthorized error, and a
-    /// free-plan key's request of two or more a bad request (HTTP 402). A
+    /// address in it. A spent quota is a `429` without `Retry-After`: an entry the
+    /// API refused with one is its own ``InternetDataErrorKind/quotaExceeded``, never
+    /// retried, and a chunk refused as a whole marks every address in it the same
+    /// way. An entry answered with ``LookupResult/capReached`` true (none today),
+    /// fresh or from the cache, is that kind too, carrying the answer as
+    /// ``InternetDataError/result``, as a lookup's is. The batch endpoint needs a paid
+    /// plan: a free key's request of two or more is a bad request (HTTP 402). A
     /// request of one address is answered as its lookup would be.
     ///
     /// Throws only when cancelled, or when ``BatchOptions/concurrency`` is below
@@ -405,7 +406,7 @@ public struct InternetDataClient: Sendable {
     /// Classifies many addresses, each for the request whose `User-Agent`
     /// `userAgents` holds under it, as ``lookupBatch(_:options:)`` does.
     ///
-    /// `userAgents` is keyed by the address as it is in `ips`; with every field
+    /// `userAgents` is keyed by the address as it is in `ips`; on the Data plan
     /// that address's answer carries ``LookupResult/userAgent``, as a lookup's
     /// does, and is cached on the pair. An address it leaves out, or names with
     /// an empty agent, is sent without one. Two spellings of one IPv4-mapped
@@ -696,14 +697,13 @@ public struct InternetDataClient: Sendable {
 }
 
 extension InternetDataClient {
-    /// How a client behaves. Everything has a default; an empty `Options` is no
-    /// API key against production.
+    /// How a client behaves. Everything has a default; an empty `Options` queries
+    /// production.
     public struct Options: Sendable {
-        /// Your API key. A lookup needs none to try, and answers the basics. A free
-        /// key answers every field on its organization's first lookups each UTC day,
-        /// then the basics. Every paid plan answers every field, and a batch needs
-        /// a key. A database call needs a key carrying the
-        /// `db.download` scope; ``InternetDataClient/oauth`` takes none.
+        /// Your API key: create a free one in the [console](https://app.internetdata.io).
+        /// A free key answers the basics on its organization's quota; the Data plan
+        /// answers every field, and a batch needs a paid plan. A database call needs a
+        /// key carrying the `db.download` scope; ``InternetDataClient/oauth`` takes none.
         public var apiKey: String?
         /// Where the API is served. Default ``InternetDataClient/defaultBaseURL``.
         ///

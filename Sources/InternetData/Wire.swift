@@ -362,8 +362,8 @@ struct AuthMiddleware: ClientMiddleware {
 /// Runs an operation, retrying only what is worth retrying.
 ///
 /// A `429` carrying `Retry-After` is a transient rate limit and the header is
-/// the wait; a `429` without one is a spent allowance, and retrying it hammers a
-/// quota that will not recover until its window rolls over. Everything else in
+/// the wait; a `429` without one is a spent quota, and retrying it hammers a
+/// quota that will not recover until it resets. Everything else in
 /// the 4xx range is a client error and is never retried.
 func withRetry<T>(_ retries: Int, _ operation: () async throws -> T) async throws -> T {
     var attempt = 0
