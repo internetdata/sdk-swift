@@ -10,7 +10,9 @@ import Testing
 ///
 /// Nothing here pins a field COUNT or a value a database can change. What is
 /// asserted is the shape: what the basics carry is there, and what only a paid
-/// plan or a free key's full answers carry is absent rather than false or empty.
+/// plan carries is absent rather than false or empty. Every run asks each host
+/// for an address, an AS and a domain, once each and with retries off: the
+/// keyless quota is shared by every run.
 @Suite("Lookups without a key")
 struct KeylessLookupTests {
     static let hosts = [staging, production]
@@ -25,14 +27,6 @@ struct KeylessLookupTests {
         assertBasics(result, host)
         #expect(await transport.facts.map(\.path) == ["/\(probe)"])
         print("testing against \(host.absoluteString)")
-    }
-
-    @Test("myIP answers the calling address in the same shape", arguments: hosts)
-    func myIPAnswersTheCallingAddress(_ host: URL) async throws {
-        let result = try await keyless(host, RecordingTransport(key: "")).myIP()
-
-        #expect(result.ip.isEmpty == false)
-        assertBasics(result, host)
     }
 
     @Test("an AS answers its registration, and leaves the paid members absent", arguments: hosts)
@@ -97,57 +91,67 @@ struct KeylessLookupTests {
     }
 }
 
-/// The staging key's lookups. Its organization is on the free plan, so a keyed
-/// lookup EITHER answers with every field and `capReached` false while the
-/// organization's full lookups for the UTC day last, OR raises `quotaExceeded` once
-/// they are used, carrying the basics with `capReached` true as its `result`. The
-/// day is usually spent by the time this runs, so each test asserts the relation
-/// between the two and never which one it got.
+/// The staging key's lookups. Its organization is on the free plan, which answers the
+/// basics on its quota, with every paid member absent and `capReached` false, and past it
+/// a `429` without `Retry-After`, raised as `quotaExceeded` with no answer and sent once.
+/// Every CI run shares that quota, so each test asserts the relation between the two and
+/// never which one it got.
 @Suite("Lookups with the staging key")
 struct KeyedLookupTests {
     @Test("the key reaches the wire, and the answer keeps every member the basics answer", Credential.needsKey)
     func aKeyedLookupKeepsTheBasics() async throws {
         let transport = RecordingTransport()
-        let (keyed, capped) = try await keyedLookup(stagingClient(transport: transport), probe)
-        let basics = try await keyless(staging, RecordingTransport(key: "")).lookup(probe)
+        let keyed = try await keyedLookup(stagingClient(transport: transport), probe)
 
         // Before anything is compared: an answer to a key that never reached the
         // wire is the keyless one, and containment against it holds vacuously.
         let facts = await transport.facts
         #expect(facts.isEmpty == false, "no request was recorded, so nothing was proved")
         #expect(facts.allSatisfy { $0.carriedKey }, "the staging key never reached the wire")
-        #expect(keyed.ip == probe)
-        let fields = keyed.servedFields
+        #expect(facts.count == 1, "one request, never retried")
+        guard let answer = keyed else {
+            return
+        }
+        let basics = try await keyless(staging, RecordingTransport(key: "")).lookup(probe)
+        #expect(answer.ip == probe)
+        let fields = answer.servedFields
         for field in basics.servedFields {
             #expect(fields.contains(field), "the keyed answer drops \(field), which the basics serve")
         }
-        // Raised exactly when the answer says its organization's allowance is used.
-        #expect(capped == (keyed.capReached == true), "a capped answer raises, and only a capped one")
-        if capped {
-            #expect(!fields.contains("company") && !fields.contains("abuse"), "the basics carry company or abuse")
-        } else {
-            #expect(keyed.capReached == false, "an answer to a key says whether it is capped")
-            #expect(fields.count > basics.servedFields.count, "a full answer adds nothing to the basics")
+        assertFreeAnswer(answer)
+    }
+
+    // A free key's answer judges no agent: that is a paid member. A spent quota says nothing.
+    @Test("a user agent sent with a lookup comes back unjudged on the free plan", Credential.needsKey)
+    func aUserAgentIsNotJudgedOnTheFreePlan() async throws {
+        let transport = RecordingTransport()
+        let googlebot = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+        let result = try await keyedLookup(stagingClient(transport: transport), "66.249.66.1", userAgent: googlebot)
+
+        #expect(await transport.facts.allSatisfy { $0.carriedKey }, "the staging key never reached the wire")
+        if let result {
+            #expect(result.userAgent == nil, "the free plan's answer carries a verdict")
+            assertFreeAnswer(result)
         }
     }
 
-    // Googlebot's own address and agent: verified wherever the answer has every
-    // field, and no verdict at all once the day's full lookups are used.
-    @Test("a user agent sent with a lookup comes back judged, while the answer has every field", Credential.needsKey)
-    func aUserAgentIsJudged() async throws {
+    // The runner's own address, asked with the key: the keyless quota is spent on an address, an AS
+    // and a domain a host.
+    @Test("myIP answers the calling address in the same shape", Credential.needsKey)
+    func myIPAnswersTheCallingAddress() async throws {
         let transport = RecordingTransport()
-        let googlebot = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
-        let (result, capped) = try await keyedLookup(
-            stagingClient(transport: transport), "66.249.66.1", userAgent: googlebot,
-        )
-
-        #expect(await transport.facts.allSatisfy { $0.carriedKey }, "the staging key never reached the wire")
-        if capped {
-            #expect(result.userAgent == nil, "the basics carry a verdict")
-        } else {
-            let verdict = try #require(result.userAgent, "an answer with every field carries no verdict")
-            #expect(verdict.verdict == .verified, "Googlebot's agent on its own address reads \(verdict.verdict)")
+        let client = stagingClient(transport: transport)
+        let result: LookupResult
+        do {
+            result = try await client.myIP()
+        } catch let error as InternetDataError where isSpentQuota(error) {
+            #expect(await transport.facts.allSatisfy { $0.carriedKey }, "the staging key never reached the wire")
+            return
         }
+
+        #expect(result.ip.isEmpty == false)
+        #expect(result.isBogon == false, "a runner calls from a public address")
+        assertFreeAnswer(result)
     }
 
     @Test("myEntitlement reads the key's plan and its window", Credential.needsKey)
@@ -167,18 +171,14 @@ struct KeyedLookupTests {
         let client = stagingClient(transport: RecordingTransport())
         let tier = try await client.myEntitlement().plan.tier
 
-        // A batch of one is its lookup: an answer, or the capped entry's quotaExceeded.
+        // A batch of one is its lookup: an answer, or the spent quota's entry.
         let one = try await client.lookupBatch([probe])
         switch try #require(one[probe]) {
         case .success(let result):
-            #expect(result.ip == probe && result.capReached == false)
+            #expect(result.ip == probe)
+            assertFreeAnswer(result)
         case .failure(let error):
-            #expect(error.kind == .quotaExceeded, "a batch of one failed: \(error)")
-            guard case .lookup(let basics)? = error.result else {
-                Issue.record("a batch of one failed with no answer: \(error)")
-                return
-            }
-            #expect(basics.ip == probe && basics.capReached == true)
+            #expect(isSpentQuota(error), "a batch of one failed: \(error)")
         }
 
         let transport = RecordingTransport()
@@ -192,38 +192,41 @@ struct KeyedLookupTests {
             case (_, .success(let result)):
                 #expect(result.ip == ip)
             case (_, .failure(let error)):
-                guard error.kind == .quotaExceeded, case .lookup(let basics)? = error.result else {
-                    Issue.record("\(ip): a paid plan's batch failed: \(error)")
-                    continue
-                }
-                #expect(basics.ip == ip && basics.capReached == true, "\(ip)")
+                #expect(error.kind == .quotaExceeded, "\(ip): a paid plan's batch failed: \(error)")
             }
         }
         #expect(await transport.facts.map(\.path) == ["/batch"], "one request, never retried")
     }
 }
 
-/// A keyed lookup as the relation holds it: every field with `capReached` false, or the
-/// `quotaExceeded` it raises once the organization's full lookups are used, whose `result`
-/// is the basics with `capReached` true. A `quotaExceeded` with no result is no capped
-/// answer and fails the test.
+/// What a free key is answered: the basics on its organization's quota, `capReached` false and
+/// no paid member, so a mapper that filled one in would read as a plan the key is not on.
+func assertFreeAnswer(_ result: LookupResult) {
+    #expect(result.capReached == false, "a free key's answer carries capReached, and it is false")
+    let paid = paidFields.intersection(result.servedFields)
+    #expect(paid.isEmpty, "a free key's answer carries \(paid.sorted())")
+}
+
+/// Whether an error is a spent quota's: `quotaExceeded`, a 429, never retried, with no answer.
+func isSpentQuota(_ error: InternetDataError) -> Bool {
+    error.kind == .quotaExceeded && error.status == 429 && !error.isRetryable && error.result == nil
+}
+
+/// A keyed lookup as the relation holds it: the basics, or nil once the organization's quota
+/// is spent, the `quotaExceeded` a free key gets past it. Any other failure, and a
+/// `quotaExceeded` that is no spent quota's, is thrown.
 func keyedLookup(
     _ client: InternetDataClient, _ ip: String, userAgent: String? = nil,
-) async throws -> (answer: LookupResult, capped: Bool) {
+) async throws -> LookupResult? {
     do {
-        return (try await client.lookup(ip, userAgent: userAgent), false)
-    } catch let error as InternetDataError where error.kind == .quotaExceeded {
-        guard case .lookup(let basics)? = error.result else {
-            throw error
-        }
-        #expect(error.status == 200 && !error.isRetryable, "a capped answer is no 429")
-        #expect(basics.capReached == true, "the answer raised says it is capped")
-        return (basics, true)
+        return try await client.lookup(ip, userAgent: userAgent)
+    } catch let error as InternetDataError where isSpentQuota(error) {
+        return nil
     }
 }
 
 func keyless(_ host: URL, _ transport: RecordingTransport) -> InternetDataClient {
-    InternetDataClient(options: .init(baseURL: host, transport: transport))
+    InternetDataClient(options: .init(baseURL: host, retries: 0, transport: transport))
 }
 
 /// What the basics carry is there, and every member only a paid plan or a free
@@ -233,7 +236,8 @@ func keyless(_ host: URL, _ transport: RecordingTransport) -> InternetDataClient
 func assertBasics(_ result: LookupResult, _ host: URL) {
     let paid: [String: Bool] = [
         "is_vpn": result.isVpn != nil, "is_hosting": result.isHosting != nil, "is_cdn": result.isCdn != nil,
-        "is_resproxy": result.isResproxy != nil, "vpn": result.vpn != nil, "hosting": result.hosting != nil,
+        "is_resproxy": result.isResproxy != nil, "is_ispproxy": result.isIspproxy != nil,
+        "vpn": result.vpn != nil, "ispproxy": result.ispproxy != nil, "hosting": result.hosting != nil,
         "web": result.web != nil, "whois": result.whois != nil, "reverse_ip": result.reverseIp != nil,
         "location.city": result.location.city != nil, "asn.type": result.asn.type != nil,
         "is_bot": result.isBot != nil, "is_carrier": result.isCarrier != nil, "is_satellite": result.isSatellite != nil,
@@ -248,6 +252,15 @@ func assertBasics(_ result: LookupResult, _ host: URL) {
     #expect(result.relay.isEmpty == (result.isRelay == false), "\(host): relay disagrees with is_relay")
 }
 
+/// The members only a paid plan's answer carries, by the names `servedFields` reports them under.
+let paidFields: Set<String> = [
+    "is_vpn", "is_resproxy", "is_dcproxy", "is_mobproxy", "is_ispproxy", "is_pubproxy", "is_hosting", "is_cdn",
+    "vpn", "resproxy", "dcproxy", "mobproxy", "ispproxy", "pubproxy", "hosting", "cdn", "carrier", "satellite",
+    "ssh", "smtp", "web", "dns_resolver", "bittorrent", "whois", "rwhois", "reverse_ip", "location.city",
+    "asn.type", "is_bot", "is_carrier", "is_satellite", "is_ssh", "is_smtp", "is_web", "is_dns_resolver",
+    "is_bittorrent", "company", "abuse", "company.type", "abuse.phone", "user_agent",
+]
+
 extension LookupResult {
     /// The wire members this answer carried, read back off the typed members:
     /// Swift has no `raw`, and an optional member is exactly one the plan
@@ -257,9 +270,11 @@ extension LookupResult {
         var fields: Set<String> = ["ip", "is_bogon", "is_tor", "is_relay", "location", "asn"]
         let optional: [String: Bool] = [
             "is_vpn": isVpn != nil, "is_resproxy": isResproxy != nil, "is_dcproxy": isDcproxy != nil,
-            "is_mobproxy": isMobproxy != nil, "is_pubproxy": isPubproxy != nil, "is_hosting": isHosting != nil,
+            "is_mobproxy": isMobproxy != nil, "is_ispproxy": isIspproxy != nil, "is_pubproxy": isPubproxy != nil,
+            "is_hosting": isHosting != nil,
             "is_cdn": isCdn != nil, "vpn": vpn != nil, "resproxy": resproxy != nil, "dcproxy": dcproxy != nil,
-            "mobproxy": mobproxy != nil, "pubproxy": pubproxy != nil, "hosting": hosting != nil,
+            "mobproxy": mobproxy != nil, "ispproxy": ispproxy != nil, "pubproxy": pubproxy != nil,
+            "hosting": hosting != nil,
             "cdn": cdn != nil,
             "carrier": carrier != nil, "satellite": satellite != nil, "ssh": ssh != nil, "smtp": smtp != nil,
             "web": web != nil, "dns_resolver": dnsResolver != nil, "bittorrent": bittorrent != nil,
