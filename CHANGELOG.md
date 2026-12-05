@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.2.0 - 2026-12-05
+
+### Features
+
+- Read whether an address is an ISP proxy: isIspproxy and ispproxy ([`4b4bd03`](https://github.com/internetdata/sdk-swift/commit/4b4bd031d7156088481a07cad911e07507f2a3e1))
+
+### Fixes
+
+- Docs: a free key answers the basics on its quota, and examples pass a key ([`cdd18f8`](https://github.com/internetdata/sdk-swift/commit/cdd18f874dd27b5c60e2b08bb6604e9dd2cced45))
+
 ## 4.1.0 - 2026-12-03
 
 ### Features
