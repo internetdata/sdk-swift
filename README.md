@@ -55,6 +55,8 @@ print(result.vpn?.providerName)   // Optional("Mullvad"), on the Data plan
 print(result.location.city)       // Optional("Vienna"), on the Data plan
 ```
 
+`isIspproxy` and `ispproxy` are on the Data plan too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider`, the `firstSeen` and `lastSeen` days and a `confidence` of `high`, `medium` or `low`.
+
 Every setting has a default, and `InternetDataClient.Options` is where you change one:
 
 ```swift

@@ -51,11 +51,11 @@ extension LookupResult {
     static func bogon(_ ip: String) -> LookupResult {
         LookupResult(
             ip: ip, isBogon: true, isVpn: false, isTor: false, isRelay: false,
-            isResproxy: false, isDcproxy: false, isMobproxy: false, isPubproxy: false,
+            isResproxy: false, isDcproxy: false, isMobproxy: false, isIspproxy: false, isPubproxy: false,
             isHosting: false, isCdn: false, isBot: false, isAnycast: false, isCarrier: false, isSatellite: false,
             isSsh: false, isSmtp: false, isWeb: false, isDnsResolver: false, isBittorrent: false,
             vpn: .empty, tor: .empty, relay: .empty, resproxy: .empty, dcproxy: .empty, mobproxy: .empty,
-            pubproxy: .empty, hosting: .empty, cdn: .empty, bot: .empty, carrier: .empty, satellite: .empty, ssh: .empty,
+            ispproxy: .empty, pubproxy: .empty, hosting: .empty, cdn: .empty, bot: .empty, carrier: .empty, satellite: .empty, ssh: .empty,
             smtp: .empty, web: [], dnsResolver: .empty, bittorrent: .empty,
             location: .empty, asn: .empty, company: .empty, hostname: "", abuse: .empty,
             whois: .empty, rwhois: .empty, reverseIp: ReverseIp(total: 0, domains: []),

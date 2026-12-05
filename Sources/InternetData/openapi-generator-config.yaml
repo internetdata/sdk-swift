@@ -21,3 +21,4 @@ typeOverrides:
     Database: WireDatabase
     Download: WireDownload
     UserAgentVerdict: WireUserAgentVerdict
+    IspproxyDetail: WireIspproxyDetail

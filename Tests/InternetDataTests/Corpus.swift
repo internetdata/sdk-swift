@@ -288,7 +288,7 @@ extension LookupResult {
         ]
         let flags: [String: Bool?] = [
             "is_vpn": isVpn, "is_resproxy": isResproxy, "is_dcproxy": isDcproxy,
-            "is_mobproxy": isMobproxy, "is_pubproxy": isPubproxy, "is_hosting": isHosting,
+            "is_mobproxy": isMobproxy, "is_ispproxy": isIspproxy, "is_pubproxy": isPubproxy, "is_hosting": isHosting,
             "is_cdn": isCdn, "is_bot": isBot, "is_carrier": isCarrier, "is_satellite": isSatellite,
             "is_ssh": isSsh, "is_smtp": isSmtp, "is_web": isWeb, "is_dns_resolver": isDnsResolver,
             "is_bittorrent": isBittorrent, "cap_reached": capReached,
@@ -298,7 +298,7 @@ extension LookupResult {
         }
         let objects: [String: JSONValue?] = [
             "vpn": vpn?.wire, "resproxy": resproxy?.wire, "dcproxy": dcproxy?.wire,
-            "mobproxy": mobproxy?.wire, "pubproxy": pubproxy?.wire, "hosting": hosting?.wire,
+            "mobproxy": mobproxy?.wire, "ispproxy": ispproxy?.wire, "pubproxy": pubproxy?.wire, "hosting": hosting?.wire,
             "cdn": cdn?.wire, "bot": bot?.wire, "carrier": carrier?.wire, "satellite": satellite?.wire, "ssh": ssh?.wire,
             "smtp": smtp?.wire, "web": web.map { .array($0.map(\.wire)) },
             "dns_resolver": dnsResolver?.wire, "bittorrent": bittorrent?.wire, "whois": whois?.wire,
@@ -508,6 +508,16 @@ extension ProxyDetail {
             "first_seen": firstSeen.map { .string($0) }, "last_seen": lastSeen.map { .string($0) },
             "hits": hits.map { .int($0) }, "hits_days_pct": hitsDaysPct.map { .int($0) },
             "providers_num": providersNum.map { .int($0) },
+        ])
+    }
+}
+
+extension IspproxyDetail {
+    var wire: JSONValue {
+        object([
+            "provider": provider.map { .string($0) }, "provider_name": providerName.map { .string($0) },
+            "first_seen": firstSeen.map { .string($0) }, "last_seen": lastSeen.map { .string($0) },
+            "confidence": confidence.map { .string($0) },
         ])
     }
 }

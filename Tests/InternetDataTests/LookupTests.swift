@@ -179,9 +179,14 @@ struct LookupTests {
         var location = latitudeString["location"] as? [String: Any] ?? [:]
         location["latitude"] = "48.2"
         latitudeString["location"] = location
+        var confidenceNumber = StubTransport.answer(for: "1.1.1.1")
+        confidenceNumber["ispproxy"] = ["confidence": 1]
+        var providerNumber = StubTransport.answer(for: "1.1.1.1")
+        providerNumber["ispproxy"] = ["provider": 7]
         let unreadable: [(String, [String: Any])] = [
             ("tor of null", nullTor), ("web of [null]", webOfNull), ("ssh of []", detailOfList),
             ("dcproxy.hits of \"3\"", hitsString), ("location.latitude of \"48.2\"", latitudeString),
+            ("ispproxy.confidence of 1", confidenceNumber), ("ispproxy.provider of 7", providerNumber),
         ]
         for (name, body) in unreadable {
             let stub = StubTransport(["1.1.1.1": .json(body)])
@@ -210,7 +215,9 @@ struct LookupTests {
             ]
         }
         var body = StubTransport.answer(for: "1.1.1.1")
-        for flag in ["is_vpn", "is_resproxy", "is_dcproxy", "is_mobproxy", "is_pubproxy", "is_hosting", "is_cdn"] {
+        for flag in [
+            "is_vpn", "is_resproxy", "is_dcproxy", "is_mobproxy", "is_ispproxy", "is_pubproxy", "is_hosting", "is_cdn",
+        ] {
             body[flag] = true
         }
         body["vpn"] = row(10)
@@ -233,6 +240,11 @@ struct LookupTests {
         body["resproxy"] = proxy(15)
         body["dcproxy"] = proxy(16)
         body["mobproxy"] = proxy(17)
+        // Its own detail type, with no counts, and a confidence the pin does not list reads as served.
+        body["ispproxy"] = [
+            "provider": "p18", "provider_name": "P18", "first_seen": "2025-01-18", "last_seen": "2026-01-18",
+            "confidence": "certain",
+        ]
         body["pubproxy"] = [
             "entry": true, "exit": false, "protocols": ["http", "socks5"], "num_ports": 3, "num_proxies": 4,
             "last_seen": "2026-02-01", "last_usable": "2026-02-02",
@@ -280,6 +292,47 @@ struct LookupTests {
 
         let served = try JSONDecoder().decode(JSONValue.self, from: JSONSerialization.data(withJSONObject: body))
         #expect(result.wire == served.normalized)
+    }
+
+    // ispproxy is a paid member like dcproxy: absent on a free answer, as served on a paid one with
+    // a confidence the pin does not list, and false and empty on a bogon.
+    @Test("is_ispproxy and ispproxy read absent on a free answer, as served on a paid one, empty on a bogon")
+    func ispproxyReadsAbsentServedAndEmpty() async throws {
+        var isp = StubTransport.answer(for: "2.2.2.2")
+        isp["is_ispproxy"] = true
+        isp["ispproxy"] = [
+            "provider": "proxyco", "provider_name": "ProxyCo", "first_seen": "2026-09-05", "last_seen": "2026-11-20",
+            "confidence": "certain",
+        ]
+        var no = StubTransport.answer(for: "3.3.3.3")
+        no["is_ispproxy"] = false
+        no["ispproxy"] = [String: Any]()
+        let stub = StubTransport([
+            "1.1.1.1": .json(StubTransport.answer(for: "1.1.1.1")), "2.2.2.2": .json(isp), "3.3.3.3": .json(no),
+        ])
+        let client = client(stub, cache: nil)
+
+        let free = try await client.lookup("1.1.1.1")
+        #expect(free.isIspproxy == nil && free.ispproxy == nil, "the basics carry neither")
+        #expect(free.isDcproxy == nil && free.dcproxy == nil)
+
+        let served = try await client.lookup("2.2.2.2")
+        #expect(served.isIspproxy == true)
+        let detail = try #require(served.ispproxy)
+        #expect(
+            detail
+                == IspproxyDetail(
+                    provider: "proxyco", providerName: "ProxyCo", firstSeen: "2026-09-05", lastSeen: "2026-11-20",
+                    confidence: "certain",
+                ),
+        )
+        #expect(!detail.isEmpty)
+
+        let clear = try await client.lookup("3.3.3.3")
+        #expect(clear.isIspproxy == false && clear.ispproxy?.isEmpty == true)
+
+        let bogon = try await client.lookup("10.0.0.1")
+        #expect(bogon.isIspproxy == false && bogon.ispproxy?.isEmpty == true, "a bogon answer carries both")
     }
 
     // The API answers an AS or a domain at the lookup's own path, in a shape the
@@ -818,6 +871,8 @@ extension LookupTests {
             ("resproxy.first_seen", lookup("resproxy", ["first_seen": "2026-11-23T00:00:00Z"])),
             ("pubproxy.last_seen", lookup("pubproxy", ["last_seen": " 2026-11-12"])),
             ("bot.last_seen", lookup("bot", ["last_seen": "2026-11-12\n"])),
+            ("ispproxy.first_seen", lookup("ispproxy", ["first_seen": "2026-02-30"])),
+            ("ispproxy.last_seen", lookup("ispproxy", ["last_seen": "monday"])),
             ("ssh.first_seen", lookup("ssh", ["first_seen": "2026-13-01"])),
             ("smtp.last_seen", lookup("smtp", ["last_seen": "20261112"])),
             ("web[0].first_seen", lookup("web", [web])),

@@ -36,6 +36,9 @@ public struct LookupResult: Sendable, Hashable {
     public let isDcproxy: Bool?
     /// In Mobile Proxy IP's 90-day window. On the Data plan.
     public let isMobproxy: Bool?
+    /// In ISP Proxy IP's 90-day window: a proxy server in a datacenter, on address
+    /// space an internet service provider registers or announces. On the Data plan.
+    public let isIspproxy: Bool?
     /// In Public Proxy IP: a public proxy listens here, or its traffic left
     /// from here. On the Data plan.
     public let isPubproxy: Bool?
@@ -74,6 +77,8 @@ public struct LookupResult: Sendable, Hashable {
     public let resproxy: ProxyDetail?
     public let dcproxy: ProxyDetail?
     public let mobproxy: ProxyDetail?
+    /// ISP Proxy IP's row, empty when ``isIspproxy`` is false. On the Data plan.
+    public let ispproxy: IspproxyDetail?
     public let pubproxy: PubproxyDetail?
     public let hosting: ClassDetail?
     public let cdn: ClassDetail?
@@ -162,6 +167,26 @@ public struct ProxyDetail: Sendable, Hashable {
     public var isEmpty: Bool {
         provider == nil && providerName == nil && firstSeen == nil && lastSeen == nil
             && hits == nil && hitsDaysPct == nil && providersNum == nil
+    }
+}
+
+/// The detail shape of the ISP proxy database: a proxy server in a datacenter, on
+/// address space an internet service provider registers or announces.
+public struct IspproxyDetail: Sendable, Hashable {
+    /// The proxy network's ID in its catalog, empty where unattributed.
+    public let provider: String?
+    /// The name the catalog gives it.
+    public let providerName: String?
+    /// The first day the address was listed as an ISP proxy, kept while it stays listed.
+    public let firstSeen: String?
+    /// The last day it was listed, earlier than the newest day once it is no longer listed.
+    public let lastSeen: String?
+    /// `high`, `medium` or `low`: how strongly the address is known to be an ISP proxy. A value
+    /// the API adds after this release reads as served.
+    public let confidence: String?
+
+    public var isEmpty: Bool {
+        provider == nil && providerName == nil && firstSeen == nil && lastSeen == nil && confidence == nil
     }
 }
 
@@ -570,6 +595,7 @@ extension LookupResult {
         self.isResproxy = body.isResproxy
         self.isDcproxy = body.isDcproxy
         self.isMobproxy = body.isMobproxy
+        self.isIspproxy = body.isIspproxy
         self.isPubproxy = body.isPubproxy
         self.isHosting = body.isHosting
         self.isCdn = body.isCdn
@@ -588,6 +614,7 @@ extension LookupResult {
         self.resproxy = try body.resproxy.map { try ProxyDetail($0.value1, "resproxy") }
         self.dcproxy = try body.dcproxy.map { try ProxyDetail($0.value1, "dcproxy") }
         self.mobproxy = try body.mobproxy.map { try ProxyDetail($0.value1, "mobproxy") }
+        self.ispproxy = try body.ispproxy.map { try IspproxyDetail($0.value1) }
         self.pubproxy = try body.pubproxy.map { try PubproxyDetail($0.value1) }
         self.hosting = try body.hosting.map { try ClassDetail($0.value1, "hosting") }
         self.cdn = try body.cdn.map { try ClassDetail($0.value1, "cdn") }
@@ -640,6 +667,37 @@ extension ProxyDetail {
         provider: nil, providerName: nil, firstSeen: nil, lastSeen: nil, hits: nil, hitsDaysPct: nil,
         providersNum: nil,
     )
+}
+
+extension IspproxyDetail {
+    init(_ wire: WireIspproxyDetail) throws {
+        self.init(
+            provider: wire.provider, providerName: wire.providerName,
+            firstSeen: try seenDay(wire.firstSeen, "ispproxy.first_seen"),
+            lastSeen: try seenDay(wire.lastSeen, "ispproxy.last_seen"), confidence: wire.confidence,
+        )
+    }
+
+    static let empty = IspproxyDetail(provider: nil, providerName: nil, firstSeen: nil, lastSeen: nil, confidence: nil)
+}
+
+/// The spec's `IspproxyDetail`, read in place of the generated type (the config's
+/// `typeOverrides`), whose closed `confidence` would fail the whole call on a value
+/// the API adds. No member is required, as the spec lists them.
+struct WireIspproxyDetail: Codable, Hashable, Sendable {
+    var provider: String?
+    var providerName: String?
+    var firstSeen: String?
+    var lastSeen: String?
+    var confidence: String?
+
+    enum CodingKeys: String, CodingKey {
+        case provider
+        case providerName = "provider_name"
+        case firstSeen = "first_seen"
+        case lastSeen = "last_seen"
+        case confidence
+    }
 }
 
 extension PubproxyDetail {
