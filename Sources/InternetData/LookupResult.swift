@@ -39,8 +39,8 @@ public struct LookupResult: Sendable, Hashable {
     /// In ISP Proxy IP's 90-day window: a proxy server in a datacenter, on address
     /// space an internet service provider registers or announces. On the Data plan.
     public let isIspproxy: Bool?
-    /// In Public Proxy IP: a public proxy listens here, or its traffic left
-    /// from here. On the Data plan.
+    /// In Public Proxy IP's 90-day window: a public proxy listens here, or its
+    /// traffic left from here. On the Data plan.
     public let isPubproxy: Bool?
     /// In Hosting IP: a hosting or cloud network. On the Data plan.
     public let isHosting: Bool?
