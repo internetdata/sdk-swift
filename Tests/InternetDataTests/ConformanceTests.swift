@@ -190,6 +190,11 @@ struct ConformanceTests {
                 #expect(wire[object]?[name] == nil, "\(label): \(object).\(name) must be ABSENT")
             }
         }
+        for (object, members) in shape.presentIn ?? [:] {
+            for (name, want) in members {
+                #expect(wire[object]?[name] == want.normalized, "\(label): \(object).\(name)")
+            }
+        }
     }
 
     // A batch entry past the cap is that entry's quota_exceeded, carrying its answer, and

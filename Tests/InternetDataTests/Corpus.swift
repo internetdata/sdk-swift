@@ -83,14 +83,16 @@ struct Corpus: Decodable, Sendable {
 
     /// What each member of an answer must read as: `present` with its value,
     /// `objects` there, `empty` there and empty, and `absent`, or absent inside a
-    /// shared object (`absentIn`), never read as false, empty or zero. A batch
-    /// entry's `errorResults` names `present` alone.
+    /// shared object (`absentIn`), never read as false, empty or zero. An object's
+    /// members each present with their value are `presentIn`. A batch entry's
+    /// `errorResults` names `present` alone.
     struct Shape: Decodable, Sendable {
         let present: [String: JSONValue]
         let objects: [String]?
         let empty: [String]?
         let absent: [String]?
         let absentIn: [String: [String]]?
+        let presentIn: [String: [String: JSONValue]]?
     }
 
     /// One served answer and what it reads as. An answer with `cap_reached` true
