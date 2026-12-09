@@ -521,34 +521,32 @@ struct ClientTests {
     }
 
     // The authorization server is the apex: the API host answers no OAuth path.
-    @Test(
-        "oauth signs in at the apex, and every other call stays on the base URL",
-        arguments: [
-            ("https://api.internetdata.io", "https://internetdata.io"),
-            ("https://API.internetdata.io/", "https://internetdata.io"),
-            ("https://api-next.example.com", "https://next.example.com"),
-            ("https://internetdata.io", "https://internetdata.io"),
-            ("http://127.0.0.1:8080", "http://127.0.0.1:8080"),
-            ("https://apis.example.com", "https://apis.example.com"),
-            ("https://api-.example.com", "https://api-.example.com"),
-        ],
-    )
-    func oauthSignsInAtTheApex(_ base: String, _ apex: String) async throws {
-        let stub = BaseRecorder()
-        let client = InternetDataClient(
-            options: .init(apiKey: "key", baseURL: URL(string: base)!, retries: 0, transport: stub),
-        )
+    @Test("oauth signs in at the apex, and every other call stays on the base URL, as the corpus says")
+    func oauthSignsInAtTheApex() async throws {
+        let cases = Corpus.shared.oauth["apex"]?["cases"]?.arrayValue ?? []
+        #expect(cases.count >= 12)
+        for testCase in cases {
+            let base = try #require(testCase["baseUrl"]?.stringValue)
+            let apex = try #require(testCase["apex"]?.stringValue)
+            let stub = BaseRecorder()
+            let client = InternetDataClient(
+                options: .init(apiKey: "key", baseURL: URL(string: base)!, retries: 0, transport: stub),
+            )
 
-        let url = try client.oauth.authorizationURL(
-            clientID: "c", redirectURI: "http://127.0.0.1/cb", codeChallenge: "x",
-        )
-        _ = try? await client.oauth.metadata()
-        _ = try? await client.database.list()
-        _ = try? await client.lookup("9.9.9.9")
+            let url = try client.oauth.authorizationURL(
+                clientID: "c", redirectURI: "http://127.0.0.1/cb", codeChallenge: "x",
+            )
+            _ = try? await client.oauth.metadata()
+            _ = try? await client.database.list()
+            _ = try? await client.lookup("9.9.9.9")
 
-        #expect(url.absoluteString.hasPrefix(apex + "/oauth/authorize?"), "\(url)")
-        let api = base.hasSuffix("/") ? String(base.dropLast()) : base
-        #expect(await stub.bases == [apex, api, api])
+            #expect(url.absoluteString.hasPrefix(apex + "/oauth/authorize?"), "\(base): \(url)")
+            let api = String(base.reversed().drop { $0 == "/" }.reversed())
+            #expect(await stub.bases == [apex, api, api], "\(base)")
+            #expect(
+                await stub.paths.first == "/.well-known/oauth-authorization-server", "\(base)",
+            )
+        }
     }
 
     // The transport appends the request path to whatever path the base URL
@@ -842,8 +840,8 @@ struct DownloadTransferTests {
     }
 }
 
-/// Records the base URL every request was sent to, and answers nothing a call
-/// could read.
+/// Records the base URL and the path every request was sent to, and answers
+/// nothing a call could read.
 final class BaseRecorder: ClientTransport {
     private let log = Log()
 
@@ -851,18 +849,24 @@ final class BaseRecorder: ClientTransport {
         get async { await log.bases }
     }
 
+    var paths: [String] {
+        get async { await log.paths }
+    }
+
     func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
     ) async throws -> (HTTPResponse, HTTPBody?) {
-        await log.record(baseURL.absoluteString)
+        await log.record(baseURL.absoluteString, path: request.path ?? "")
         return (HTTPResponse(status: .notFound), nil)
     }
 
     private actor Log {
         var bases: [String] = []
+        var paths: [String] = []
 
-        func record(_ base: String) {
+        func record(_ base: String, path: String) {
             bases.append(base)
+            paths.append(path)
         }
     }
 }
