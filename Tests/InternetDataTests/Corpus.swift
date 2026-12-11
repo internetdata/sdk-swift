@@ -454,15 +454,23 @@ extension DomainLookupResult {
             ])
         }
         ipRanges.map { ranges in
-            fields["ip_ranges"] = .object([
+            var members: [String: JSONValue] = [
                 "domain": .string(ranges.domain), "redirects_to": .string(ranges.redirectsTo),
                 "total": .int(ranges.total), "ipv4": .int(ranges.ipv4),
-                "ranges": .array(ranges.ranges.map {
-                    .object([
-                        "range": .string($0.range), "name": .string($0.name), "country": .string($0.country),
-                    ])
+                "ranges": .array(ranges.ranges.map { range in
+                    var entry: [String: JSONValue] = [
+                        "range": .string(range.range), "name": .string(range.name), "country": .string(range.country),
+                    ]
+                    range.domain.map { entry["domain"] = .string($0) }
+                    return .object(entry)
                 }),
-            ])
+            ]
+            ranges.domains.map { domains in
+                members["domains"] = .array(domains.map {
+                    .object(["domain": .string($0.domain), "total": .int($0.total), "ipv4": .int($0.ipv4)])
+                })
+            }
+            fields["ip_ranges"] = .object(members)
         }
         disposable.map { detail in
             var members: [String: JSONValue] = [:]

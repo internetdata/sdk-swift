@@ -192,16 +192,29 @@ public struct DomainBacklinks: Sendable, Hashable {
 
 /// The IP ranges of the organization behind a domain, from Domain IP Ranges.
 public struct DomainIpRanges: Sendable, Hashable {
-    /// The organization's domain.
+    /// The organization's domain, its main one where it has several.
     public let domain: String
     /// Where its home page redirects, when that is how it was reached.
     public let redirectsTo: String
-    /// How many ranges it holds.
+    /// How many ranges it holds, across every domain in ``domains``.
     public let total: Int
     /// The IPv4 addresses across them.
     public let ipv4: Int
+    /// Each of the organization's domains its ranges are listed under, with its own counts; nil
+    /// when the answer carries none.
+    public let domains: [DomainIpRangesDomain]?
     /// The first 1000, IPv4 before IPv6, the largest first.
     public let ranges: [DomainIpRange]
+}
+
+/// One of the organization's domains, with the ranges listed under it.
+public struct DomainIpRangesDomain: Sendable, Hashable {
+    /// The domain.
+    public let domain: String
+    /// How many ranges are listed under it.
+    public let total: Int
+    /// The IPv4 addresses across them.
+    public let ipv4: Int
 }
 
 public struct DomainIpRange: Sendable, Hashable {
@@ -210,6 +223,8 @@ public struct DomainIpRange: Sendable, Hashable {
     public let name: String
     /// ISO 3166 country code.
     public let country: String
+    /// The organization's domain the range is listed under; nil when the answer carries none.
+    public let domain: String?
 }
 
 /// Disposable Domain's row. Every key is present when the object is populated;
@@ -286,7 +301,10 @@ extension DomainIpRanges {
         self.redirectsTo = wire.redirectsTo
         self.total = wire.total
         self.ipv4 = wire.ipv4
-        self.ranges = wire.ranges.map { DomainIpRange(range: $0.range, name: $0.name, country: $0.country) }
+        self.domains = wire.domains?.map { DomainIpRangesDomain(domain: $0.domain, total: $0.total, ipv4: $0.ipv4) }
+        self.ranges = wire.ranges.map {
+            DomainIpRange(range: $0.range, name: $0.name, country: $0.country, domain: $0.domain)
+        }
     }
 }
 

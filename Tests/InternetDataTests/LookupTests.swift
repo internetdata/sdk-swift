@@ -585,6 +585,88 @@ struct LookupTests {
         }
     }
 
+    @Test("an ip_ranges answer reads its domains and each range's domain, absent where left out")
+    func anIpRangesAnswerReadsItsDomainsAndEachRangesDomain() async throws {
+        var grouped = Self.domainAnswer
+        grouped["ip_ranges"] = [
+            "domain": "zoom.us", "redirects_to": "", "total": 3, "ipv4": 768,
+            "domains": [
+                ["domain": "zoom.us", "total": 2, "ipv4": 512],
+                ["domain": "zoom.com", "total": 1, "ipv4": 256],
+            ],
+            "ranges": [
+                ["range": "3.7.35.0/25", "name": "A", "country": "US", "domain": "zoom.us"],
+                ["range": "8.5.128.0/23", "name": "B", "country": "US", "domain": "zoom.com"],
+                ["range": "2600:9000::/32", "name": "C", "country": "US"],
+            ],
+        ] as [String: Any]
+        var single = Self.domainAnswer
+        single["ip_ranges"] = [
+            "domain": "zoom.com", "redirects_to": "", "total": 1, "ipv4": 128,
+            "ranges": [["range": "3.7.35.0/25", "name": "A", "country": "US"]],
+        ] as [String: Any]
+        let stub = StubTransport(["domain/zoom.us": .json(grouped), "domain/zoom.com": .json(single)])
+
+        let ranges = try #require(try await client(stub).lookupDomain("zoom.us").ipRanges)
+        #expect(
+            ranges.domains == [
+                DomainIpRangesDomain(domain: "zoom.us", total: 2, ipv4: 512),
+                DomainIpRangesDomain(domain: "zoom.com", total: 1, ipv4: 256),
+            ]
+        )
+        #expect(ranges.total == 3 && ranges.ranges.map(\.domain) == ["zoom.us", "zoom.com", nil])
+        let served = try JSONDecoder().decode(JSONValue.self, from: JSONSerialization.data(withJSONObject: grouped))
+        #expect(try await client(stub).lookupDomain("zoom.us").wire == served.normalized)
+
+        let bare = try #require(try await client(stub).lookupDomain("zoom.com").ipRanges)
+        #expect(bare.domains == nil, "an absent domains reads as nil, never as an empty list")
+        #expect(bare.ranges.map(\.domain) == [nil], "an absent domain reads as nil, never as an empty string")
+    }
+
+    @Test("an ip_ranges domains or range domain of a shape the API never serves is a retried server_error")
+    func aBadIpRangesDomainsOrRangeDomainIsARetriedServerError() async throws {
+        let range: [String: Any] = ["range": "3.7.35.0/25", "name": "A", "country": "US"]
+        func answer(domains: Any? = nil, ranges: [Any]) -> [String: Any] {
+            var ipRanges: [String: Any] = [
+                "domain": "zoom.us", "redirects_to": "", "total": 1, "ipv4": 128, "ranges": ranges,
+            ]
+            ipRanges["domains"] = domains
+            var body = Self.domainAnswer
+            body["ip_ranges"] = ipRanges
+            return body
+        }
+        func withDomains(_ domains: Any) -> [String: Any] { answer(domains: domains, ranges: [range]) }
+        func withRange(_ changes: [String: Any]) -> [String: Any] {
+            answer(ranges: [range.merging(changes) { _, new in new }])
+        }
+        let unreadable: [(String, [String: Any])] = [
+            // What a bad `ranges` entry does, which the rest follow.
+            ("a range without country", answer(ranges: [["range": "3.7.35.0/25", "name": "A"]])),
+            ("a range of null", answer(ranges: [NSNull()])),
+            ("a range name of 5", withRange(["name": 5])),
+            ("domains of an object", withDomains([String: Any]())),
+            ("domains of a string", withDomains("zoom.us")),
+            ("domains of [null]", withDomains([NSNull()])),
+            ("a domains entry without domain", withDomains([["total": 1, "ipv4": 256]])),
+            ("a domains entry without total", withDomains([["domain": "zoom.us", "ipv4": 256]])),
+            ("a domains entry without ipv4", withDomains([["domain": "zoom.us", "total": 1]])),
+            ("a domains entry domain of 5", withDomains([["domain": 5, "total": 1, "ipv4": 256]])),
+            ("a domains entry total of \"x\"", withDomains([["domain": "zoom.us", "total": "x", "ipv4": 256]])),
+            ("a domains entry ipv4 of 1.5", withDomains([["domain": "zoom.us", "total": 1, "ipv4": 1.5]])),
+            ("a range domain of 5", withRange(["domain": 5])),
+            ("a range domain of an object", withRange(["domain": [String: Any]()])),
+        ]
+        for (name, body) in unreadable {
+            let stub = StubTransport(["domain/zoom.us": .json(body)])
+            let failure = await #expect(throws: InternetDataError.self) {
+                try await client(stub, retries: 1).lookupDomain("zoom.us")
+            }
+            #expect(try #require(failure).kind == .serverError, "\(name)")
+            #expect(try #require(failure).status == 200, "\(name)")
+            await #expect(stub.callCount == 2, "\(name)")
+        }
+    }
+
     // `reverse_asn` and its deprecated twin are served equal; here each is a value of its own, so a
     // member read from its neighbor's key reads back wrong.
     @Test("a paid AS answer reads its reverse_asn beside the deprecated hosted_domains")
