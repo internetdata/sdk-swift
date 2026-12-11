@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.3.0 - 2026-12-11
+
+### Features
+
+- Read the domains an organization's IP ranges are listed under: ip_ranges.domains and a range's domain ([`fc38307`](https://github.com/internetdata/sdk-swift/commit/fc383078a2044845795fbb68934cda21b3386ae7))
+
+### Fixes
+
+- Spec 2026.12.06: is_pubproxy names its 90-day window; list and downloads document a 503 ([`d38e3d6`](https://github.com/internetdata/sdk-swift/commit/d38e3d61b6e6b9c7938e98bf7ca97dd03ba18d24))
+
 ## 4.2.0 - 2026-12-05
 
 ### Features
