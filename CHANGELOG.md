@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.3.1 - 2026-12-14
+
+### Fixes
+
+- Read an answer served under a 2xx status other than 200 ([`5e989ab`](https://github.com/internetdata/sdk-swift/commit/5e989ab979cf9cf9867d6b979d96c36a80156901))
+
 ## 4.3.0 - 2026-12-11
 
 ### Features
