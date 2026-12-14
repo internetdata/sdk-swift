@@ -197,7 +197,14 @@ struct ErrorMiddleware: ClientMiddleware {
             ServedLocation.current?.record(response.headerFields[.location])
         }
         guard status >= 400 else {
-            return (response, responseBody)
+            // An answer is the answer whatever 2xx status it comes under, and the generated
+            // client decodes only a 200: any other was an unexpected response, sent three times.
+            guard (201..<300).contains(status) else {
+                return (response, responseBody)
+            }
+            var served = response
+            served.status = .ok
+            return (served, responseBody)
         }
         let collected = try? await ArraySlice(
             collecting: responseBody ?? HTTPBody(), upTo: Self.maxErrorBodyBytes,

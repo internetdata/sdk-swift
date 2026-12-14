@@ -324,6 +324,27 @@ struct LookupTests {
         }
     }
 
+    // The API answers 200, but an answer is the answer whatever 2xx status it comes under: the
+    // generated client decodes only a 200, and read any other as an unexpected response sent three times.
+    @Test("a well-formed answer under another 2xx status is the answer", arguments: [201, 202, 203, 206])
+    func aWellFormedAnswerUnderAnother2xxIsTheAnswer(_ status: Int) async throws {
+        let stub = StubTransport([
+            "1.1.1.1": .json(StubTransport.answer(for: "1.1.1.1"), status: status),
+            "asn/9009": .json(Self.asnAnswer, status: status),
+            "domain/example.com": .json(Self.domainAnswer, status: status),
+            StubTransport.entitlementPath: .json(Self.entitlementBody, status: status),
+            StubTransport.listPath: .json(["databases": [Any]()], status: status),
+        ])
+        let client = client(stub, apiKey: "key", retries: 0)
+
+        #expect(try await client.lookup("1.1.1.1").ip == "1.1.1.1")
+        #expect(try await client.lookupASN(9009).asn == 9009)
+        #expect(try await client.lookupDomain("example.com").domain == "example.com")
+        #expect(try await client.myEntitlement().plan.key == "max")
+        #expect(try await client.database.list().isEmpty)
+        await #expect(stub.callCount == 5, "each call is sent once")
+    }
+
     // ispproxy is a paid member like dcproxy: absent on a free answer, as served on a paid one with
     // a confidence the pin does not list, and false and empty on a bogon.
     @Test("is_ispproxy and ispproxy read absent on a free answer, as served on a paid one, empty on a bogon")
