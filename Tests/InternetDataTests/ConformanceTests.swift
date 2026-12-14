@@ -197,6 +197,31 @@ struct ConformanceTests {
         }
     }
 
+    // `wire` re-encodes an answer from the properties a mapper fills, so a mapper and an encoder
+    // spelled alike for two swapped members read back as served. Every member `presentIn` names is
+    // read here off the property its wire name spells ([TypedRead]), so a decoder reading one
+    // member into another fails.
+    @Test("every member the corpus names present is the property its wire name spells")
+    func presentMembersAreTheirOwnProperties() async throws {
+        var read = 0
+        for testCase in corpus.lookup where testCase.expect.raises == nil {
+            guard case ("lookup", .string(let ip)) = (testCase.call, testCase.target),
+                let present = testCase.expect.shape.presentIn
+            else {
+                continue
+            }
+            let stub = StubTransport([ip: .init(status: testCase.status, body: testCase.body.encoded)])
+            let result = try await testClient(stub).lookup(ip)
+
+            #expect(
+                TypedRead.misread(result, served: present.mapValues { .object($0) }) == [],
+                "\(testCase.name): a member is not the property its wire name spells",
+            )
+            read += present.values.reduce(0) { $0 + $1.count }
+        }
+        #expect(read > 100, "the corpus names its members present: \(read) read")
+    }
+
     // A batch entry past the cap is that entry's quota_exceeded, carrying its answer, and
     // the batch returns; a second batch within the minute raises it from the cache.
     @Test(

@@ -292,6 +292,36 @@ struct LookupTests {
 
         let served = try JSONDecoder().decode(JSONValue.self, from: JSONSerialization.data(withJSONObject: body))
         #expect(result.wire == served.normalized)
+        // And off the property each wire name spells, which no encoder of this suite is asked for.
+        #expect(TypedRead.misread(result, served: served.objectValue) == [])
+    }
+
+    // Two flags mapped to each other's member read back as served whenever they are served alike,
+    // and `wire` re-encodes them from the same properties. Each flag gets its own bit pattern across
+    // five answers, so every pair is served differently once, and is read off its own property.
+    @Test("every flag the API serves is its own property")
+    func everyFlagIsItsOwnProperty() async throws {
+        let flags = [
+            "is_vpn", "is_tor", "is_relay", "is_resproxy", "is_dcproxy", "is_mobproxy", "is_ispproxy",
+            "is_pubproxy", "is_hosting", "is_cdn", "is_bot", "is_anycast", "is_carrier", "is_satellite",
+            "is_ssh", "is_smtp", "is_web", "is_dns_resolver", "is_bittorrent", "is_bogon",
+        ]
+        for bit in 0..<5 {
+            var body = StubTransport.answer(for: "1.1.1.1")
+            for (index, flag) in flags.enumerated() {
+                body[flag] = (index >> bit) & 1 == 1
+            }
+            let stub = StubTransport(["1.1.1.1": .json(body)])
+
+            let result = try await client(stub, cache: nil).lookup("1.1.1.1")
+
+            let served = try JSONDecoder().decode(
+                JSONValue.self, from: JSONSerialization.data(withJSONObject: body),
+            )
+            let servedFlags = served.objectValue.filter { flags.contains($0.key) }
+            #expect(servedFlags.count == flags.count, "every flag is served")
+            #expect(TypedRead.misread(result, served: servedFlags) == [], "pattern \(bit)")
+        }
     }
 
     // ispproxy is a paid member like dcproxy: absent on a free answer, as served on a paid one with
