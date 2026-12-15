@@ -115,9 +115,9 @@ public struct LookupResult: Sendable, Hashable {
     /// What ``hostedDomains`` reads. Stored apart because assigning a deprecated property in the
     /// initializer would warn.
     let legacyHostedDomains: HostedDomains?
-    /// The agent the lookup's `userAgent` names and whether this address bears
-    /// it out, when one was sent, on the Data plan. `nil` when none was, and on a
-    /// bogon, which is answered locally.
+    /// The agent the lookup's `userAgent` names and whether this address bears it out, when one
+    /// was sent, on a paid plan that includes it. `nil` when none was, and on a bogon, which is
+    /// answered locally.
     public let userAgent: UserAgentVerdict?
     /// On every answer, `false`: a key past its organization's quota, or a paid key's
     /// overage cap, is refused with a `429` rather than answered, and the member stays

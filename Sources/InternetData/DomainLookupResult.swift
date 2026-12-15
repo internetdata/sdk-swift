@@ -1,10 +1,11 @@
 /// What a domain lookup answers, from the latest snapshots: on every plan
-/// whether it is registered and which DNS record types it has, and on a paid one
-/// the records themselves, the network announcing each address, the other
-/// domains on its first IPv4 address, the domains naming it their nameserver or
-/// mail server, the company IP Company names by it, its organization's IP ranges,
-/// whether it is a disposable email domain, what its home page says and links to,
-/// and the domains whose home page redirects or links to it.
+/// whether it is registered and which DNS record types it has, and more on a paid
+/// plan, by what the plan includes: the records themselves, the network announcing
+/// each address, the other domains on its first IPv4 address, the domains naming
+/// it their nameserver or mail server, the company IP Company names by it, its
+/// organization's IP ranges, whether it is a disposable email domain, what its
+/// home page says and links to, and the domains whose home page redirects or links
+/// to it.
 ///
 /// An optional member is one your plan does not include, never "we could not
 /// check". An internationalized name is answered under its punycode spelling.

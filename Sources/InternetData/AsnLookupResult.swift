@@ -1,6 +1,7 @@
-/// What an AS lookup answers: its registration on every plan, and on a paid one
-/// its ASN Whois record, every prefix it announces in global BGP, its rank and
-/// neighbors from ASN Extended, and the domains it hosts.
+/// What an AS lookup answers: its registration on every plan, and more on a paid
+/// plan, by what the plan includes: its ASN Whois record, every prefix it
+/// announces in global BGP, its rank and neighbors from ASN Extended, and the
+/// domains it hosts.
 ///
 /// An optional member is one your plan does not include, never "we could not
 /// check". An AS no database knows answers its number with empty values.

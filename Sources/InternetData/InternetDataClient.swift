@@ -134,9 +134,9 @@ public struct InternetDataClient: Sendable {
 
     /// Classify one address for a request whose `User-Agent` is `userAgent`.
     ///
-    /// As ``lookup(_:retries:timeout:)``, and on the Data plan the answer carries
-    /// ``LookupResult/userAgent``: the agent it names and whether this address
-    /// bears it out. Cached apart from the address's answer without one, and
+    /// As ``lookup(_:retries:timeout:)``, and on a paid plan that includes it the
+    /// answer carries ``LookupResult/userAgent``: the agent it names and whether
+    /// this address bears it out. Cached apart from the address's answer without one, and
     /// from another agent's. A `nil` or empty one is none, and a bogon, answered
     /// locally, carries no verdict.
     public func lookup(
@@ -270,8 +270,9 @@ public struct InternetDataClient: Sendable {
         .raisingWhenCapped()
     }
 
-    /// Look one autonomous system up: its registration on every plan, and on a
-    /// paid one its ASN Whois record and the prefixes it announces.
+    /// Look one autonomous system up: its registration on every plan, and more on a
+    /// paid plan, by what the plan includes: its ASN Whois record, the prefixes it
+    /// announces, its rank and neighbors, and the domains it hosts.
     ///
     /// Sent as given and never cached; an AS no database knows answers its
     /// number with empty values. A spent quota throws
@@ -303,8 +304,9 @@ public struct InternetDataClient: Sendable {
     }
 
     /// Look one domain up: whether it is registered and which DNS record types it
-    /// has on every plan, and on a paid one the records, its organization's IP
-    /// ranges and whether it is a disposable email domain.
+    /// has on every plan, and more on a paid plan, by what the plan includes: the
+    /// records, its organization's IP ranges, whether it is a disposable email
+    /// domain, the network announcing each address and what its home page links to.
     ///
     /// Sent as given, escaped for the path, and never cached. The API reads an
     /// internationalized name and answers under its punycode spelling, and
@@ -406,9 +408,9 @@ public struct InternetDataClient: Sendable {
     /// Classifies many addresses, each for the request whose `User-Agent`
     /// `userAgents` holds under it, as ``lookupBatch(_:options:)`` does.
     ///
-    /// `userAgents` is keyed by the address as it is in `ips`; on the Data plan
-    /// that address's answer carries ``LookupResult/userAgent``, as a lookup's
-    /// does, and is cached on the pair. An address it leaves out, or names with
+    /// `userAgents` is keyed by the address as it is in `ips`; on a paid plan that
+    /// includes it that address's answer carries ``LookupResult/userAgent``, as a
+    /// lookup's does, and is cached on the pair. An address it leaves out, or names with
     /// an empty agent, is sent without one. Two spellings of one IPv4-mapped
     /// address are sent once, with the first spelling's agent.
     public func lookupBatch(
