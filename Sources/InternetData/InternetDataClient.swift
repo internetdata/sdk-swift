@@ -703,8 +703,8 @@ extension InternetDataClient {
     /// production.
     public struct Options: Sendable {
         /// Your API key: create a free one in the [console](https://app.internetdata.io).
-        /// A free key answers the basics on its organization's quota; the Data plan
-        /// answers every field, and a batch needs a paid plan. A database call needs a
+        /// A free key answers the basics on its organization's quota; a paid plan
+        /// answers more, and a batch needs one. A database call needs a
         /// key carrying the `db.download` scope; ``InternetDataClient/oauth`` takes none.
         public var apiKey: String?
         /// Where the API is served. Default ``InternetDataClient/defaultBaseURL``.

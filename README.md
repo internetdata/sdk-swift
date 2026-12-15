@@ -30,7 +30,7 @@ Requires Swift 6.1 or newer, and macOS 13, iOS 16, tvOS 16, watchOS 9 or visionO
 
 ## Usage
 
-**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup throws `quotaExceeded` until the quota resets ([below](#when-your-quota-is-spent)). The Data plan answers every field, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
+**Start with a free API key**, no card needed: create one in the [console](https://app.internetdata.io) and pass it in. A free key answers the basics on its organization's quota: the Tor, relay and anycast flags, the hostname, `location` to the country and `asn` without its `type`, an AS's registry row, and a domain's registration and record-type flags. Past the quota, each lookup throws `quotaExceeded` until the quota resets ([below](#when-your-quota-is-spent)). A paid plan answers more, the company and its abuse contact, the VPN and proxy flags, the city, WHOIS, the services and a domain's records among them, at the volume you need ([pricing](https://internetdata.io/pricing)).
 
 ```swift
 import Foundation
@@ -44,18 +44,18 @@ print(result.asn.name)           // M247 Europe SRL
 print(result.isTor)              // false
 ```
 
-### Every field
+### A paid plan's fields
 
-The Data plan answers every field: who uses the address and its abuse contact, the VPN, proxy, hosting and CDN flags and the provider and confidence behind each, the bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the rows behind them, including whose bot uses the address and whether its operator vouches for it, whether a request's user agent is borne out by its address ([below](#a-visitors-user-agent)), the city and the coordinates, the Whois records, and the registered domains that resolve to it (`reverseIp`), a count and the 10 most popular. A free key's answer leaves each of them out:
+A paid plan answers more: who uses the address and its abuse contact, the VPN, proxy, hosting and CDN flags and the provider and confidence behind each, the bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the rows behind them, including whose bot uses the address and whether its operator vouches for it, whether a request's user agent is borne out by its address ([below](#a-visitors-user-agent)), the city and the coordinates, the Whois records, and the registered domains that resolve to it (`reverseIp`), a count and the 10 most popular, each on a plan that includes it. A free key's answer leaves each of them out, and so does a paid plan that does not include one:
 
 ```swift
 let result = try await client.lookup("146.70.116.130")
-print(result.isVpn)               // Optional(true), on the Data plan
-print(result.vpn?.providerName)   // Optional("Mullvad"), on the Data plan
-print(result.location.city)       // Optional("Vienna"), on the Data plan
+print(result.isVpn)               // Optional(true), on a paid plan
+print(result.vpn?.providerName)   // Optional("Mullvad"), on a paid plan that includes it
+print(result.location.city)       // Optional("Vienna"), on a paid plan
 ```
 
-`isIspproxy` and `ispproxy` are on the Data plan too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider`, the `firstSeen` and `lastSeen` days and a `confidence` of `high`, `medium` or `low`.
+`isIspproxy` and `ispproxy` are on a paid plan that includes them too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider`, the `firstSeen` and `lastSeen` days and a `confidence` of `high`, `medium` or `low`.
 
 Every setting has a default, and `InternetDataClient.Options` is where you change one:
 
@@ -92,7 +92,7 @@ Same answer `lookup` would give for that address, and it counts against your org
 
 ### A visitor's user agent
 
-Pass the `User-Agent` header of the request you are deciding on, and on the Data plan the answer carries `userAgent`: the agent it names, what kind of client that is, and whether this address bears it out. A request claiming to be Googlebot from an address Google does not vouch for comes back `spoofed`:
+Pass the `User-Agent` header of the request you are deciding on, and on a paid plan that includes it the answer carries `userAgent`: the agent it names, what kind of client that is, and whether this address bears it out. A request claiming to be Googlebot from an address Google does not vouch for comes back `spoofed`:
 
 ```swift
 let result = try await client.lookup(visitorIP, userAgent: userAgentHeader)
@@ -119,17 +119,17 @@ print(asn.name, asn.registry)    // M247 Europe SRL ripe
 
 let domain = try await client.lookupDomain("example.com")
 print(domain.isRegistered)       // true
-print(domain.dns?.mx.first?.host) // on the Data plan
+print(domain.dns?.mx.first?.host) // on a paid plan
 ```
 
-The Data plan adds an AS's Whois record, the prefixes it announces, its rank, Tier 1 flag, upstreams, peers and downstreams, and the domains it hosts (`reverseAsn`), and a domain's DNS records, the network announcing each of its addresses, the other domains on its first IPv4 address (`reverseIp`), the domains naming it their nameserver (`reverseNs`) or mail server (`reverseMx`), its `company`, its organization's IP ranges, whether it's a disposable email domain, what its home page says and links to, and the domains whose home page redirects or links to it. Neither is cached or batched, and `lookup` takes an address alone: it refuses an AS or a domain as `badRequest` before sending anything. Since 4.1.0 `hostedDomains` on an address or an AS and `cohostedDomains` on a domain are deprecated: they still read as before, equal to `reverseIp` or `reverseAsn`, and go in the next major version.
+A paid plan adds more, each on a plan that includes it: an AS's Whois record, the prefixes it announces, its rank, Tier 1 flag, upstreams, peers and downstreams, and the domains it hosts (`reverseAsn`), and a domain's DNS records, the network announcing each of its addresses, the other domains on its first IPv4 address (`reverseIp`), the domains naming it their nameserver (`reverseNs`) or mail server (`reverseMx`), its `company`, its organization's IP ranges, whether it's a disposable email domain, what its home page says and links to, and the domains whose home page redirects or links to it. Neither is cached or batched, and `lookup` takes an address alone: it refuses an AS or a domain as `badRequest` before sending anything. Since 4.1.0 `hostedDomains` on an address or an AS and `cohostedDomains` on a domain are deprecated: they still read as before, equal to `reverseIp` or `reverseAsn`, and go in the next major version.
 
 ### Your plan and usage
 
 ```swift
 let acct = try await client.myEntitlement()
-print(acct.plan.key)          // data_4
-print(acct.plan.name)         // Data, the name to show
+print(acct.plan.key)          // the plan your key is on
+print(acct.plan.name)         // its name to show, "Free" on the free plan
 print(acct.usage.requests)    // 580
 print(acct.usage.windowEnd)   // when the quota resets
 ```

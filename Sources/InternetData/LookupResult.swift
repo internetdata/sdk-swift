@@ -24,51 +24,51 @@ public struct LookupResult: Sendable, Hashable {
     /// Reserved space, answered from the address alone. A bogon never reaches
     /// the network: the client answers it in the shape the API does.
     public let isBogon: Bool
-    /// In VPN IP: a VPN service's server. On the Data plan.
+    /// In VPN IP: a VPN service's server. On a paid plan that includes it.
     public let isVpn: Bool?
     /// In Tor IP: a Tor exit.
     public let isTor: Bool
     /// In Relay IP: an anonymizing relay such as iCloud Private Relay.
     public let isRelay: Bool
-    /// In Residential Proxy IP's 90-day window. On the Data plan.
+    /// In Residential Proxy IP's 90-day window. On a paid plan that includes it.
     public let isResproxy: Bool?
-    /// In Datacenter Proxy IP's 90-day window. On the Data plan.
+    /// In Datacenter Proxy IP's 90-day window. On a paid plan that includes it.
     public let isDcproxy: Bool?
-    /// In Mobile Proxy IP's 90-day window. On the Data plan.
+    /// In Mobile Proxy IP's 90-day window. On a paid plan that includes it.
     public let isMobproxy: Bool?
-    /// In ISP Proxy IP's 90-day window: a proxy server in a datacenter, on address
-    /// space an internet service provider registers or announces. On the Data plan.
+    /// In ISP Proxy IP's 90-day window: a proxy server in a datacenter, on address space an
+    /// internet service provider registers or announces. On a paid plan that includes it.
     public let isIspproxy: Bool?
-    /// In Public Proxy IP's 90-day window: a public proxy listens here, or its
-    /// traffic left from here. On the Data plan.
+    /// In Public Proxy IP's 90-day window: a public proxy listens here, or its traffic left from
+    /// here. On a paid plan that includes it.
     public let isPubproxy: Bool?
-    /// In Hosting IP: a hosting or cloud network. On the Data plan.
+    /// In Hosting IP: a hosting or cloud network. On a paid plan that includes it.
     public let isHosting: Bool?
-    /// In CDN IP: a content delivery network. On the Data plan.
+    /// In CDN IP: a content delivery network. On a paid plan that includes it.
     public let isCdn: Bool?
-    /// In Bot IP: an automated client's address, such as a search engine's or an
-    /// AI company's crawler, an uptime monitor, an internet scanner or a webhook
-    /// sender. ``bot`` says whose. On the Data plan.
+    /// In Bot IP: an automated client's address, such as a search engine's or an AI company's
+    /// crawler, an uptime monitor, an internet scanner or a webhook sender. ``bot`` says whose.
+    /// On a paid plan that includes it.
     public let isBot: Bool?
     /// In Anycast IP: announced from many places at once.
     public let isAnycast: Bool
-    /// In Carrier IP: a mobile carrier's address space. On the Data plan.
+    /// In Carrier IP: a mobile carrier's address space. On a paid plan that includes it.
     public let isCarrier: Bool?
-    /// In Satellite IP: a satellite operator's address space. On the Data plan.
+    /// In Satellite IP: a satellite operator's address space. On a paid plan that includes it.
     public let isSatellite: Bool?
-    /// In SSH IP: an SSH server answered here. On the Data plan.
+    /// In SSH IP: an SSH server answered here. On a paid plan that includes it.
     public let isSsh: Bool?
-    /// In SMTP IP: a mail server answered here. On the Data plan.
+    /// In SMTP IP: a mail server answered here. On a paid plan that includes it.
     public let isSmtp: Bool?
-    /// In Web IP: a web server answered here on port 80 or 443. On the Data plan.
+    /// In Web IP: a web server answered here on port 80 or 443. On a paid plan that includes it.
     public let isWeb: Bool?
-    /// In DNS Resolver IP: an open DNS resolver answered here. On the Data plan.
+    /// In DNS Resolver IP: an open DNS resolver answered here. On a paid plan that includes it.
     public let isDnsResolver: Bool?
-    /// In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On the
-    /// Data plan.
+    /// In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan
+    /// that includes it.
     public let isBittorrent: Bool?
 
-    /// VPN IP's row, empty when `isVpn` is false. On the Data plan.
+    /// VPN IP's row, empty when `isVpn` is false. On a paid plan that includes it.
     public let vpn: ClassDetail?
     /// Tor IP's row, empty when `isTor` is false.
     public let tor: ClassDetail
@@ -77,12 +77,12 @@ public struct LookupResult: Sendable, Hashable {
     public let resproxy: ProxyDetail?
     public let dcproxy: ProxyDetail?
     public let mobproxy: ProxyDetail?
-    /// ISP Proxy IP's row, empty when ``isIspproxy`` is false. On the Data plan.
+    /// ISP Proxy IP's row, empty when ``isIspproxy`` is false. On a paid plan that includes it.
     public let ispproxy: IspproxyDetail?
     public let pubproxy: PubproxyDetail?
     public let hosting: ClassDetail?
     public let cdn: ClassDetail?
-    /// Bot IP's row, empty when ``isBot`` is false. On the Data plan.
+    /// Bot IP's row, empty when ``isBot`` is false. On a paid plan that includes it.
     public let bot: BotDetail?
     public let carrier: CarrierDetail?
     public let satellite: SatelliteDetail?
@@ -97,16 +97,16 @@ public struct LookupResult: Sendable, Hashable {
     public let location: Location
     /// The network announcing the address. Every answer carries it.
     public let asn: Asn
-    /// Who uses the address. On the Data plan; `nil` on a free key.
+    /// Who uses the address. On a paid plan that includes it; `nil` otherwise.
     public let company: Company?
     /// The name the address's reverse DNS record points to, empty when it has none.
     public let hostname: String
-    /// Where to report abuse from the address. On the Data plan; `nil` on a free key.
+    /// Where to report abuse from the address. On a paid plan that includes it; `nil` otherwise.
     public let abuse: AbuseContact?
     public let whois: Whois?
     public let rwhois: Rwhois?
-    /// How many registered domains resolve to the address, and the 10 most popular, from Reverse IP.
-    /// On the Data plan; `nil` on a free key.
+    /// How many registered domains resolve to the address, and the 10 most popular, from Reverse
+    /// IP. On a paid plan that includes it; `nil` otherwise.
     public let reverseIp: ReverseIp?
     /// What ``reverseIp`` was called before 2026-12-02, served beside it and equal to it. Removed in
     /// the next major version.
@@ -442,8 +442,8 @@ public struct UserAgentVerdict: Sendable, Hashable {
     }
 }
 
-/// Where the address is. The first ten members are on every plan, an empty
-/// string where unknown; the rest are on the Data plan.
+/// Where the address is. The first ten members are on every plan, an empty string where unknown;
+/// the rest are on a paid plan that includes them.
 public struct Location: Sendable, Hashable {
     /// The continent code, e.g. `EU`.
     public let continent: String
@@ -489,7 +489,7 @@ public struct Asn: Sendable, Hashable {
     public let name: String
     /// The AS operator's own domain.
     public let domain: String
-    /// The kind of network it runs. On the Data plan; `nil` on a free key.
+    /// The kind of network it runs. On a paid plan that includes it; `nil` otherwise.
     public let type: String?
     /// The announced prefix covering the address.
     public let prefix: String
@@ -504,9 +504,10 @@ public struct Asn: Sendable, Hashable {
 public struct Company: Sendable, Hashable {
     public let name: String
     public let domain: String
-    /// `hosting`, `isp`, `business`, `education` or `government`. On the Data plan.
+    /// `hosting`, `isp`, `business`, `education` or `government`. On a paid plan that includes
+    /// it.
     public let type: String?
-    /// ISO 3166 country code. On the Data plan.
+    /// ISO 3166 country code. On a paid plan that includes it.
     public let country: String?
 }
 

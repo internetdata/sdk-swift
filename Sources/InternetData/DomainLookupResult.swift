@@ -14,20 +14,20 @@ public struct DomainLookupResult: Sendable, Hashable {
     public let domain: String
     /// In Domain List: a registered domain.
     public let isRegistered: Bool
-    /// In Disposable Domain. On the Data plan.
+    /// In Disposable Domain. On a paid plan that includes it.
     public let isDisposable: Bool?
     public let hasA: Bool
     public let hasAaaa: Bool
     public let hasMx: Bool
     public let hasNs: Bool
     public let hasCname: Bool
-    /// Its records in Domain DNS, up to 100 a type. On the Data plan.
+    /// Its records in Domain DNS, up to 100 a type. On a paid plan that includes it.
     public let dns: DomainDns?
-    /// The network announcing each address in `dns.a` and then `dns.aaaa`, from
-    /// IP ASN; empty where it resolves to none. On the Data plan.
+    /// The network announcing each address in `dns.a` and then `dns.aaaa`, from IP ASN; empty
+    /// where it resolves to none. On a paid plan that includes it.
     public let hosting: [DomainHost]?
-    /// The other registered domains on its first IPv4 address, from Reverse IP. On the
-    /// Data plan.
+    /// The other registered domains on its first IPv4 address, from Reverse IP. On a paid plan
+    /// that includes it.
     public let reverseIp: DomainReverseIp?
     /// What ``reverseIp`` was called before 2026-12-02, served beside it and equal to it. Removed in
     /// the next major version.
@@ -36,22 +36,25 @@ public struct DomainLookupResult: Sendable, Hashable {
     /// What ``cohostedDomains`` reads. Stored apart because assigning a deprecated property in the
     /// initializer would warn.
     let legacyCohostedDomains: CohostedDomains?
-    /// The registered domains using it as their nameserver, from Reverse NS. On the Data plan.
+    /// The registered domains using it as their nameserver, from Reverse NS. On a paid plan that
+    /// includes it.
     public let reverseNs: DomainReverseNs?
-    /// The registered domains using it as their mail server, from Reverse MX. On the Data plan.
+    /// The registered domains using it as their mail server, from Reverse MX. On a paid plan that
+    /// includes it.
     public let reverseMx: DomainReverseMx?
-    /// The company IP Company names by the domain, else by its registrable domain: the same company an
-    /// address lookup shows for its addresses. On the Data plan.
+    /// The company IP Company names by the domain, else by its registrable domain: the same
+    /// company an address lookup shows for its addresses. On a paid plan that includes it.
     public let company: DomainCompany?
-    /// The organization's IP ranges, from Domain IP Ranges. On the Data plan.
+    /// The organization's IP ranges, from Domain IP Ranges. On a paid plan that includes it.
     public let ipRanges: DomainIpRanges?
-    /// Disposable Domain's row, empty when `isDisposable` is false. On the Data plan.
+    /// Disposable Domain's row, empty when `isDisposable` is false. On a paid plan that includes
+    /// it.
     public let disposable: DisposableDetail?
-    /// What our crawl last read of its own home page. On the Data plan.
+    /// What our crawl last read of its own home page. On a paid plan that includes it.
     public let web: DomainWeb?
-    /// The registered domains whose home page redirects to it. On the Data plan.
+    /// The registered domains whose home page redirects to it. On a paid plan that includes it.
     public let redirects: DomainRedirects?
-    /// The registered domains whose home page links to it. On the Data plan.
+    /// The registered domains whose home page links to it. On a paid plan that includes it.
     public let backlinks: DomainBacklinks?
     /// On every answer, `false`: a key past its organization's quota, or a paid key's
     /// overage cap, is refused with a `429` rather than answered, and the member stays
