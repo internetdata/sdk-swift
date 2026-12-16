@@ -10,7 +10,7 @@ import Testing
 @Suite("A capped answer raises")
 struct CappedAnswerTests {
     static let address = "146.70.116.130"
-    static let message = "this organization's lookups with every field are used up; this answer has the basics"
+    static let message = "this organization's quota is used up; this answer has the basics"
 
     enum Call: String, CaseIterable, Sendable {
         case lookup, myIP, asn, domain

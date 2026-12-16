@@ -160,7 +160,7 @@ extension InternetDataError {
     static func capped(_ answer: CappedAnswer) -> InternetDataError {
         InternetDataError(
             kind: .quotaExceeded,
-            message: "this organization's lookups with every field are used up; this answer has the basics",
+            message: "this organization's quota is used up; this answer has the basics",
             status: 200, result: answer,
         )
     }
