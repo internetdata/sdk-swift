@@ -2,6 +2,18 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.4.0 - 2026-12-16
+
+### Features
+
+- Read whether an address is in a place: isPlace and place ([`02edcc3`](https://github.com/internetdata/sdk-swift/commit/02edcc340f26af3a46ff747ac06bb800efd03124))
+- Spec 2026.12.16: IP Place's is_place and place ([`982f1f6`](https://github.com/internetdata/sdk-swift/commit/982f1f6317af21ae563765eef5e3e91d615b2283))
+
+### Fixes
+
+- A capped answer's message says the organization's quota is used up ([`c7024af`](https://github.com/internetdata/sdk-swift/commit/c7024af5c7fc8ccee029adf5d5d9c5ee3391d58c))
+- Spec 2026.12.14.2: what a paid plan answers, with no plan named ([`1ca546f`](https://github.com/internetdata/sdk-swift/commit/1ca546fa4fb42d58e6e05fb360a2bae15004b5f4))
+
 ## 4.3.1 - 2026-12-14
 
 ### Fixes
