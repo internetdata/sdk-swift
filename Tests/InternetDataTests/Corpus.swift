@@ -293,7 +293,7 @@ extension LookupResult {
             "is_mobproxy": isMobproxy, "is_ispproxy": isIspproxy, "is_pubproxy": isPubproxy, "is_hosting": isHosting,
             "is_cdn": isCdn, "is_bot": isBot, "is_carrier": isCarrier, "is_satellite": isSatellite,
             "is_ssh": isSsh, "is_smtp": isSmtp, "is_web": isWeb, "is_dns_resolver": isDnsResolver,
-            "is_bittorrent": isBittorrent, "cap_reached": capReached,
+            "is_bittorrent": isBittorrent, "is_place": isPlace, "cap_reached": capReached,
         ]
         for case (let name, let flag?) in flags {
             fields[name] = .bool(flag)
@@ -303,7 +303,7 @@ extension LookupResult {
             "mobproxy": mobproxy?.wire, "ispproxy": ispproxy?.wire, "pubproxy": pubproxy?.wire, "hosting": hosting?.wire,
             "cdn": cdn?.wire, "bot": bot?.wire, "carrier": carrier?.wire, "satellite": satellite?.wire, "ssh": ssh?.wire,
             "smtp": smtp?.wire, "web": web.map { .array($0.map(\.wire)) },
-            "dns_resolver": dnsResolver?.wire, "bittorrent": bittorrent?.wire, "whois": whois?.wire,
+            "dns_resolver": dnsResolver?.wire, "bittorrent": bittorrent?.wire, "place": place?.wire, "whois": whois?.wire,
             "rwhois": rwhois?.wire, "reverse_ip": reverseIp?.wire, "hosted_domains": legacyHostedDomains?.wire,
             "company": company?.wire, "abuse": abuse?.wire,
             "user_agent": userAgent.map {
@@ -527,6 +527,18 @@ extension IspproxyDetail {
         object([
             "provider": provider.map { .string($0) }, "provider_name": providerName.map { .string($0) },
             "first_seen": firstSeen.map { .string($0) }, "last_seen": lastSeen.map { .string($0) },
+            "confidence": confidence.map { .string($0) },
+        ])
+    }
+}
+
+extension PlaceDetail {
+    var wire: JSONValue {
+        object([
+            "category": category.map { .string($0) }, "name": name.map { .string($0) },
+            "brand": brand.map { .string($0) }, "latitude": latitude.map { .double($0) },
+            "longitude": longitude.map { .double($0) }, "city": city.map { .string($0) },
+            "country": country.map { .string($0) }, "iata": iata.map { .string($0) },
             "confidence": confidence.map { .string($0) },
         ])
     }

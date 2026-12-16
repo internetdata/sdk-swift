@@ -67,6 +67,9 @@ public struct LookupResult: Sendable, Hashable {
     /// In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan
     /// that includes it.
     public let isBittorrent: Bool?
+    /// In IP Place: the address's range serves a place, such as an airport, a hotel or a campus.
+    /// ``place`` says which. On a paid plan.
+    public let isPlace: Bool?
 
     /// VPN IP's row, empty when `isVpn` is false. On a paid plan that includes it.
     public let vpn: ClassDetail?
@@ -92,6 +95,8 @@ public struct LookupResult: Sendable, Hashable {
     public let web: [WebDetail]?
     public let dnsResolver: DnsResolverDetail?
     public let bittorrent: BitTorrentDetail?
+    /// IP Place's row, empty when ``isPlace`` is false. On a paid plan that includes it.
+    public let place: PlaceDetail?
 
     /// Where the address is. Every answer carries it.
     public let location: Location
@@ -187,6 +192,35 @@ public struct IspproxyDetail: Sendable, Hashable {
 
     public var isEmpty: Bool {
         provider == nil && providerName == nil && firstSeen == nil && lastSeen == nil && confidence == nil
+    }
+}
+
+/// The place an address's range serves, from IP Place: an airport, a hotel, a campus.
+public struct PlaceDetail: Sendable, Hashable {
+    /// The kind of place, such as `airport`, `hotel`, `stadium` or `university`. The list grows
+    /// over time.
+    public let category: String?
+    /// The place's name, empty where it is not known or the place moves.
+    public let name: String?
+    /// The brand or chain the place belongs to, empty where none is known.
+    public let brand: String?
+    /// The place's own latitude, `nil` where it is not known, never 0, or the plan leaves it out.
+    public let latitude: Double?
+    /// The place's own longitude, `nil` where it is not known, never 0, or the plan leaves it out.
+    public let longitude: Double?
+    /// The place's city, or the range's where the place's is not known; empty for a place that moves.
+    public let city: String?
+    /// The ISO 3166 country code of the place, or of the range where the place's is not known.
+    public let country: String?
+    /// An airport's three-letter IATA code, empty for any other place.
+    public let iata: String?
+    /// `high` where the range serves the place named, `medium` where it may serve any of an
+    /// operator's sites.
+    public let confidence: String?
+
+    public var isEmpty: Bool {
+        category == nil && name == nil && brand == nil && latitude == nil && longitude == nil && city == nil
+            && country == nil && iata == nil && confidence == nil
     }
 }
 
@@ -609,6 +643,7 @@ extension LookupResult {
         self.isWeb = body.isWeb
         self.isDnsResolver = body.isDnsResolver
         self.isBittorrent = body.isBittorrent
+        self.isPlace = body.isPlace
         self.vpn = try body.vpn.map { try ClassDetail($0.value1, "vpn") }
         self.tor = try ClassDetail(body.tor.value1, "tor")
         self.relay = try ClassDetail(body.relay.value1, "relay")
@@ -627,6 +662,7 @@ extension LookupResult {
         self.web = try body.web?.map(WebDetail.init)
         self.dnsResolver = try body.dnsResolver.map { try DnsResolverDetail($0.value1) }
         self.bittorrent = try body.bittorrent.map { try BitTorrentDetail($0.value1) }
+        self.place = body.place.map { PlaceDetail($0.value1) }
         self.location = Location(body.location)
         self.asn = Asn(body.asn)
         self.company = body.company.map { Company($0) }
@@ -667,6 +703,21 @@ extension ProxyDetail {
     static let empty = ProxyDetail(
         provider: nil, providerName: nil, firstSeen: nil, lastSeen: nil, hits: nil, hitsDaysPct: nil,
         providersNum: nil,
+    )
+}
+
+extension PlaceDetail {
+    init(_ wire: Components.Schemas.PlaceDetail) {
+        self.init(
+            category: wire.category, name: wire.name, brand: wire.brand, latitude: wire.latitude,
+            longitude: wire.longitude, city: wire.city, country: wire.country, iata: wire.iata,
+            confidence: wire.confidence,
+        )
+    }
+
+    static let empty = PlaceDetail(
+        category: nil, name: nil, brand: nil, latitude: nil, longitude: nil, city: nil, country: nil, iata: nil,
+        confidence: nil,
     )
 }
 

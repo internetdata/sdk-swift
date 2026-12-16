@@ -46,7 +46,7 @@ print(result.isTor)              // false
 
 ### A paid plan's fields
 
-A paid plan answers more: who uses the address and its abuse contact, the VPN, proxy, hosting and CDN flags and the provider and confidence behind each, the bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the rows behind them, including whose bot uses the address and whether its operator vouches for it, whether a request's user agent is borne out by its address ([below](#a-visitors-user-agent)), the city and the coordinates, the Whois records, and the registered domains that resolve to it (`reverseIp`), a count and the 10 most popular, each on a plan that includes it. A free key's answer leaves each of them out, and so does a paid plan that does not include one:
+A paid plan answers more: who uses the address and its abuse contact, the VPN, proxy, hosting and CDN flags and the provider and confidence behind each, the bot, carrier, satellite, SSH, SMTP, web, DNS resolver, BitTorrent and place flags and the rows behind them, including whose bot uses the address and whether its operator vouches for it, whether a request's user agent is borne out by its address ([below](#a-visitors-user-agent)), the city and the coordinates, the Whois records, and the registered domains that resolve to it (`reverseIp`), a count and the 10 most popular, each on a plan that includes it. A free key's answer leaves each of them out, and so does a paid plan that does not include one:
 
 ```swift
 let result = try await client.lookup("146.70.116.130")
@@ -56,6 +56,8 @@ print(result.location.city)       // Optional("Vienna"), on a paid plan
 ```
 
 `isIspproxy` and `ispproxy` are on a paid plan that includes them too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider`, the `firstSeen` and `lastSeen` days and a `confidence` of `high`, `medium` or `low`.
+
+`isPlace` is on a paid plan, and `place` on a paid plan that includes it: the address's range serves a place, such as an airport, a hotel or a campus. `place` names its `category`, `name`, `brand`, `city`, `country`, `iata` and `confidence`, and its own point in `latitude` and `longitude`, each a `Double?` that is `nil` where the point is not known or your plan does not include it, never 0.
 
 Every setting has a default, and `InternetDataClient.Options` is where you change one:
 
@@ -394,7 +396,7 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-A free key's answers are the basics, which leave out `isVpn`, the proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver and BitTorrent flags and the detail behind them, the company and the abuse contact, the Whois records and the paid members inside `location` and `asn`, such as `location.city` and `asn.type`; every answer carries `capReached`, which is always false and stays for the clients that read it ([above](#when-your-quota-is-spent)). Every member an answer can leave out is `Optional`, where `nil` means "not in this answer" rather than "checked, and no". Since 4.0.0 that includes the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, `asn.type`, `company` and `abuse`, which read `false`, `""` and an empty object through 3.5.0. One the answer carries reads as served, and a `null` where the API allows none is still an answer the call cannot read.
+A free key's answers are the basics, which leave out `isVpn`, the proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver, BitTorrent and place flags and the detail behind them, the company and the abuse contact, the Whois records and the paid members inside `location` and `asn`, such as `location.city` and `asn.type`; every answer carries `capReached`, which is always false and stays for the clients that read it ([above](#when-your-quota-is-spent)). Every member an answer can leave out is `Optional`, where `nil` means "not in this answer" rather than "checked, and no". Since 4.0.0 that includes the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, `asn.type`, `company` and `abuse`, which read `false`, `""` and an empty object through 3.5.0. One the answer carries reads as served, and a `null` where the API allows none is still an answer the call cannot read.
 
 ```swift
 result.isHosting ?? false   // when you only want the flag

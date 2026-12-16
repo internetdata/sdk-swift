@@ -183,10 +183,23 @@ struct LookupTests {
         confidenceNumber["ispproxy"] = ["confidence": 1]
         var providerNumber = StubTransport.answer(for: "1.1.1.1")
         providerNumber["ispproxy"] = ["provider": 7]
+        var placeLatitudeString = StubTransport.answer(for: "1.1.1.1")
+        placeLatitudeString["place"] = ["latitude": "x"]
+        var placeLongitudeBool = StubTransport.answer(for: "1.1.1.1")
+        placeLongitudeBool["place"] = ["longitude": true]
+        var placeCategoryNumber = StubTransport.answer(for: "1.1.1.1")
+        placeCategoryNumber["place"] = ["category": 1]
+        var placeOfString = StubTransport.answer(for: "1.1.1.1")
+        placeOfString["place"] = "airport"
+        var isPlaceString = StubTransport.answer(for: "1.1.1.1")
+        isPlaceString["is_place"] = "yes"
         let unreadable: [(String, [String: Any])] = [
             ("tor of null", nullTor), ("web of [null]", webOfNull), ("ssh of []", detailOfList),
             ("dcproxy.hits of \"3\"", hitsString), ("location.latitude of \"48.2\"", latitudeString),
             ("ispproxy.confidence of 1", confidenceNumber), ("ispproxy.provider of 7", providerNumber),
+            ("place.latitude of \"x\"", placeLatitudeString), ("place.longitude of true", placeLongitudeBool),
+            ("place.category of 1", placeCategoryNumber), ("place of \"airport\"", placeOfString),
+            ("is_place of \"yes\"", isPlaceString),
         ]
         for (name, body) in unreadable {
             let stub = StubTransport(["1.1.1.1": .json(body)])
@@ -217,6 +230,7 @@ struct LookupTests {
         var body = StubTransport.answer(for: "1.1.1.1")
         for flag in [
             "is_vpn", "is_resproxy", "is_dcproxy", "is_mobproxy", "is_ispproxy", "is_pubproxy", "is_hosting", "is_cdn",
+            "is_place",
         ] {
             body[flag] = true
         }
@@ -244,6 +258,12 @@ struct LookupTests {
         body["ispproxy"] = [
             "provider": "p18", "provider_name": "P18", "first_seen": "2025-01-18", "last_seen": "2026-01-18",
             "confidence": "certain",
+        ]
+        // Each member a value of its own, the point two doubles, so a swapped pair reads back wrong.
+        body["place"] = [
+            "category": "airport", "name": "Heathrow Airport", "brand": "Heathrow Airport Holdings",
+            "latitude": 51.4775, "longitude": -0.46139, "city": "West Drayton", "country": "GB", "iata": "LHR",
+            "confidence": "medium",
         ]
         body["pubproxy"] = [
             "entry": true, "exit": false, "protocols": ["http", "socks5"], "num_ports": 3, "num_proxies": 4,
@@ -304,7 +324,7 @@ struct LookupTests {
         let flags = [
             "is_vpn", "is_tor", "is_relay", "is_resproxy", "is_dcproxy", "is_mobproxy", "is_ispproxy",
             "is_pubproxy", "is_hosting", "is_cdn", "is_bot", "is_anycast", "is_carrier", "is_satellite",
-            "is_ssh", "is_smtp", "is_web", "is_dns_resolver", "is_bittorrent", "is_bogon",
+            "is_ssh", "is_smtp", "is_web", "is_dns_resolver", "is_bittorrent", "is_place", "is_bogon",
         ]
         for bit in 0..<5 {
             var body = StubTransport.answer(for: "1.1.1.1")
@@ -384,6 +404,77 @@ struct LookupTests {
 
         let bogon = try await client.lookup("10.0.0.1")
         #expect(bogon.isIspproxy == false && bogon.ispproxy?.isEmpty == true, "a bogon answer carries both")
+    }
+
+    // A place's point is `null` where it is not known, which reads nil and never 0, and a number
+    // reads as the double served; a free answer carries neither member, a paid answer with no place
+    // serves `{}`, and a bogon carries both, false and empty.
+    @Test("is_place and place read absent on a free answer, null points as nil, numbers as served")
+    func placeReadsAbsentServedAndEmpty() async throws {
+        func place(_ latitude: Any, _ longitude: Any) -> [String: Any] {
+            [
+                "category": "airport", "name": "Heathrow Airport", "brand": "Heathrow Airport Holdings",
+                "latitude": latitude, "longitude": longitude, "city": "West Drayton", "country": "GB",
+                "iata": "LHR", "confidence": "high",
+            ]
+        }
+        func paid(_ ip: String, _ detail: [String: Any]) -> StubTransport.Route {
+            var body = StubTransport.answer(for: ip)
+            body["is_place"] = true
+            body["place"] = detail
+            return .json(body)
+        }
+        var noPoint = place(0, 0)
+        noPoint["latitude"] = nil
+        noPoint["longitude"] = nil
+        var no = StubTransport.answer(for: "6.6.6.6")
+        no["is_place"] = false
+        no["place"] = [String: Any]()
+        let stub = StubTransport([
+            "1.1.1.1": .json(StubTransport.answer(for: "1.1.1.1")),
+            "2.2.2.2": paid("2.2.2.2", place(51.4775, -0.46139)),
+            "3.3.3.3": paid("3.3.3.3", place(NSNull(), NSNull())),
+            "4.4.4.4": paid("4.4.4.4", place(0, -2)),
+            "5.5.5.5": paid("5.5.5.5", noPoint),
+            "6.6.6.6": .json(no),
+        ])
+        let client = client(stub, cache: nil)
+
+        let free = try await client.lookup("1.1.1.1")
+        #expect(free.isPlace == nil && free.place == nil, "the basics carry neither")
+
+        let numbers = try await client.lookup("2.2.2.2")
+        #expect(numbers.isPlace == true)
+        #expect(
+            numbers.place
+                == PlaceDetail(
+                    category: "airport", name: "Heathrow Airport", brand: "Heathrow Airport Holdings",
+                    latitude: 51.4775, longitude: -0.46139, city: "West Drayton", country: "GB", iata: "LHR",
+                    confidence: "high",
+                ),
+        )
+        let served = try JSONDecoder().decode(
+            JSONValue.self, from: JSONSerialization.data(withJSONObject: ["place": place(51.4775, -0.46139)]),
+        )
+        #expect(TypedRead.misread(numbers, served: served.objectValue) == [], "read off its own properties")
+
+        let unknown = try await client.lookup("3.3.3.3")
+        let detail = try #require(unknown.place)
+        #expect(detail.latitude == nil && detail.longitude == nil, "a null point is nil, never 0")
+        #expect(detail.name == "Heathrow Airport" && detail.country == "GB", "the rest of it still reads")
+        #expect(!detail.isEmpty)
+
+        let zero = try await client.lookup("4.4.4.4")
+        #expect(zero.place?.latitude == 0 && zero.place?.longitude == -2, "a served 0 is a point")
+
+        let missing = try await client.lookup("5.5.5.5")
+        #expect(missing.place?.latitude == nil && missing.place?.longitude == nil, "a missing point is nil")
+
+        let clear = try await client.lookup("6.6.6.6")
+        #expect(clear.isPlace == false && clear.place?.isEmpty == true)
+
+        let bogon = try await client.lookup("10.0.0.1")
+        #expect(bogon.isPlace == false && bogon.place?.isEmpty == true, "a bogon answer carries both")
     }
 
     // The API answers an AS or a domain at the lookup's own path, in a shape the

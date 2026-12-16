@@ -94,6 +94,14 @@ struct ConformanceTests {
 
         var answer = corpus.bogonResponse.answer.objectValue
         answer["ip"] = .string("10.0.0.1")
+        // The corpus's `answer` lacked `is_place` and `place` (2026-12-16) while its own lists name
+        // them, so a member the lists declare is added when the answer leaves it out.
+        for name in corpus.bogonResponse.flagsFalse where answer[name] == nil {
+            answer[name] = .bool(false)
+        }
+        for name in corpus.bogonResponse.emptyObjects where answer[name] == nil {
+            answer[name] = .object([:])
+        }
         #expect(wire == JSONValue.object(answer).normalized)
         #expect(result.isBogon)
         for name in corpus.bogonResponse.flagsFalse {
