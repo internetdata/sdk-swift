@@ -243,6 +243,7 @@ func assertBasics(_ result: LookupResult, _ host: URL) {
         "is_bot": result.isBot != nil, "is_carrier": result.isCarrier != nil, "is_satellite": result.isSatellite != nil,
         "is_ssh": result.isSsh != nil, "is_smtp": result.isSmtp != nil, "is_web": result.isWeb != nil,
         "is_dns_resolver": result.isDnsResolver != nil, "is_bittorrent": result.isBittorrent != nil,
+        "is_place": result.isPlace != nil, "place": result.place != nil,
         "company": result.company != nil, "abuse": result.abuse != nil, "cap_reached": result.capReached != nil,
     ]
     for (name, present) in paid {
@@ -258,7 +259,7 @@ let paidFields: Set<String> = [
     "vpn", "resproxy", "dcproxy", "mobproxy", "ispproxy", "pubproxy", "hosting", "cdn", "carrier", "satellite",
     "ssh", "smtp", "web", "dns_resolver", "bittorrent", "whois", "rwhois", "reverse_ip", "location.city",
     "asn.type", "is_bot", "is_carrier", "is_satellite", "is_ssh", "is_smtp", "is_web", "is_dns_resolver",
-    "is_bittorrent", "company", "abuse", "company.type", "abuse.phone", "user_agent",
+    "is_bittorrent", "is_place", "place", "company", "abuse", "company.type", "abuse.phone", "user_agent",
 ]
 
 extension LookupResult {
@@ -283,6 +284,7 @@ extension LookupResult {
             "asn.type": asn.type != nil, "is_bot": isBot != nil, "is_carrier": isCarrier != nil,
             "is_satellite": isSatellite != nil, "is_ssh": isSsh != nil, "is_smtp": isSmtp != nil,
             "is_web": isWeb != nil, "is_dns_resolver": isDnsResolver != nil, "is_bittorrent": isBittorrent != nil,
+            "is_place": isPlace != nil, "place": place != nil,
             "company": company != nil, "abuse": abuse != nil,
             "company.type": company?.type != nil, "abuse.phone": abuse?.phone != nil,
             "user_agent": userAgent != nil,
