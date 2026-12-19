@@ -844,6 +844,41 @@ struct LookupTests {
         }
     }
 
+    // `other_origins` items are `int64` in the spec, so the generated list is `[Int64]`; the public one
+    // stays `[Int]`, and a private-use AS number past 2^31 reads back whole.
+    @Test("a prefix's other_origins stay [Int] and read an AS number past 2^31")
+    func otherOriginsStayIntAndReadPrivateUseNumbers() async throws {
+        func prefix(_ origins: [Any]) -> [String: Any] {
+            var body = Self.asnAnswer
+            body["prefixes"] = [[
+                "prefix": "146.70.116.0/24", "peer_count": 3, "rpki_status": "valid", "first_seen": "2026-02-28",
+                "country": "AT", "size": 256, "other_origins": origins,
+            ]]
+            return body
+        }
+        let big = prefix([64512, 4_294_836_469, 0])
+        let stub = StubTransport(["asn/9009": .json(big), "asn/9010": .json(prefix([]))])
+
+        let result = try await client(stub).lookupASN(9009)
+        let origins: [Int] = try #require(result.prefixes?.first).otherOrigins
+        #expect(origins == [64512, 4_294_836_469, 0])
+        let served = try JSONDecoder().decode(JSONValue.self, from: JSONSerialization.data(withJSONObject: big))
+        #expect(result.wire == served.normalized)
+        #expect(try await client(stub).lookupASN(9010).prefixes?.first?.otherOrigins == [])
+
+        for (name, item) in [
+            ("a string", "3" as Any), ("a fraction", 1.5), ("past Int64", UInt64(9_223_372_036_854_775_808)), ("null", NSNull()),
+        ] {
+            let stub = StubTransport(["asn/9009": .json(prefix([item]))])
+            let failure = await #expect(throws: InternetDataError.self, "other_origins of \(name)") {
+                try await client(stub, retries: 1).lookupASN(9009)
+            }
+            #expect(try #require(failure).kind == .serverError, "other_origins of \(name)")
+            #expect(try #require(failure).status == 200, "other_origins of \(name)")
+            await #expect(stub.callCount == 2, "other_origins of \(name)")
+        }
+    }
+
     // The address answer's reverse_ip is refused as the old twin was: a member of the wrong type, or
     // without its `total`, is an answer the call cannot read, a batch entry's own failure.
     @Test("a reverse_ip of the wrong type is a retried server error, and a batch entry's own failure")

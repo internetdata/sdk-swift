@@ -150,6 +150,7 @@ extension AsnPrefix {
         self.firstSeen = try seenDay(wire.firstSeen, "prefixes.first_seen")
         self.country = wire.country
         self.size = wire.size
-        self.otherOrigins = wire.otherOrigins
+        // Generated as [Int64] (items are `int64`, private-use AS numbers pass 2^31); public stays [Int], as `asn`
+        self.otherOrigins = wire.otherOrigins.map(Int.init(asNumber:))
     }
 }
