@@ -19,14 +19,13 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-http-types", from: "1.4.0"),
         .package(url: "https://github.com/swift-server/swift-openapi-async-http-client", from: "1.5.0"),
         .package(url: "https://github.com/swift-server/async-http-client", from: "1.36.1"),
-        // SHA-256 for the PKCE challenge, which Foundation lacks on Linux.
-        // Already in the graph via async-http-client, whose dependencies take
-        // exactly this range.
-        .package(url: "https://github.com/apple/swift-crypto", "3.0.0"..<"5.0.0"),
-        // Test only: a pair of local HTTP origins that prove the download
-        // endpoint's redirect is never followed. Already in the graph via
-        // async-http-client, so declaring it costs a consumer nothing.
-        .package(url: "https://github.com/apple/swift-nio", from: "2.102.0"),
+        // SHA-256 for the PKCE challenge, which Foundation lacks on Linux, already in
+        // the graph via async-http-client. 4.5.1 fixes GHSA-8q93-f6xh-4f6f.
+        .package(url: "https://github.com/apple/swift-crypto", "4.5.1"..<"5.0.0"),
+        // Test only: local HTTP origins that prove the download redirect is never
+        // followed, already in the graph via async-http-client. 2.106.0 fixes
+        // GHSA-jxv2-8c92-h44j and GHSA-f9ww-2gg7-g965.
+        .package(url: "https://github.com/apple/swift-nio", from: "2.106.0"),
     ],
     targets: [
         .target(
