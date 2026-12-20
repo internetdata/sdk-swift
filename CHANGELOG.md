@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.4.1 - 2026-12-20
+
+### Fixes
+
+- Raise the swift-crypto and swift-nio floors to 4.5.1 and 2.106.0 ([`9c59019`](https://github.com/internetdata/sdk-swift/commit/9c590192cb243f731c93ca307daadd0661c6b8df))
+- Re-pin the spec to 2026.12.19: other_origins items are int64 ([`2ae3cb5`](https://github.com/internetdata/sdk-swift/commit/2ae3cb5de4107f61feccc45a8b27af5ca643d2d7))
+
 ## 4.4.0 - 2026-12-16
 
 ### Features
