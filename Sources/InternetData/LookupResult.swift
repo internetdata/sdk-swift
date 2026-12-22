@@ -178,7 +178,8 @@ public struct ProxyDetail: Sendable, Hashable {
 /// The detail shape of the ISP proxy database: a proxy server in a datacenter, on
 /// address space an internet service provider registers or announces.
 public struct IspproxyDetail: Sendable, Hashable {
-    /// The proxy network's ID in its catalog, empty where unattributed.
+    /// The proxy network's ID in its catalog, empty where unattributed, and the likely one below
+    /// `high` confidence.
     public let provider: String?
     /// The name the catalog gives it.
     public let providerName: String?
@@ -186,7 +187,8 @@ public struct IspproxyDetail: Sendable, Hashable {
     public let firstSeen: String?
     /// The last day it was listed, earlier than the newest day once it is no longer listed.
     public let lastSeen: String?
-    /// `high`, `medium` or `low`: how strongly the address is known to be an ISP proxy. A value
+    /// How sure we are that the address is an ISP proxy: `high` where we're sure, `medium` where
+    /// it likely is, and `low` where it may be, on evidence too weak to block it on alone. A value
     /// the API adds after this release reads as served.
     public let confidence: String?
 
@@ -214,8 +216,8 @@ public struct PlaceDetail: Sendable, Hashable {
     public let country: String?
     /// An airport's three-letter IATA code, empty for any other place.
     public let iata: String?
-    /// `high` where the range serves the place named, `medium` where it may serve any of an
-    /// operator's sites.
+    /// `high` or `medium`: how sure we are that the range serves the place, `medium` less sure
+    /// than `high`.
     public let confidence: String?
 
     public var isEmpty: Bool {
