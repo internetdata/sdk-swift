@@ -18,8 +18,9 @@
 /// every one of its keys. ``company`` and ``abuse`` are `nil` when the answer
 /// leaves them out, never an empty object.
 public struct LookupResult: Sendable, Hashable {
-    /// The address that was looked up, as parsed: `::ffff:a.b.c.d` answers as
-    /// `a.b.c.d`.
+    /// The address that was looked up: `::ffff:a.b.c.d` answers as `a.b.c.d`, and
+    /// any other IPv6 address in its canonical text (RFC 5952). A bogon answered
+    /// locally keeps the text you passed.
     public let ip: String
     /// Reserved space, answered from the address alone. A bogon never reaches
     /// the network: the client answers it in the shape the API does.

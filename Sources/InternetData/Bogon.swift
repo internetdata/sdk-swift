@@ -55,6 +55,23 @@ func unmapped(_ ip: String) -> String {
     return "\(v4 >> 24).\((v4 >> 16) & 0xff).\((v4 >> 8) & 0xff).\(v4 & 0xff)"
 }
 
+/// The address a call judges, caches and sends for the one it was handed: the
+/// IPv4 address a mapped one carries, and an IPv6 address in its canonical text
+/// (RFC 5952), which the API answers it in whatever the spelling, so
+/// `2A00:1450:0:0:0:0:0:1` and `2a00:1450::1` are one cache entry and one
+/// request. A bogon is answered locally and stays as passed, bar the unmapping,
+/// so its answer's `ip` is what it always was. An IPv4 address, an address with a
+/// zone and text that is no address are returned as given: a zoned bogon is
+/// answered under that text, and what is no bogon is for the call or the API to
+/// judge.
+func carriedAddress(_ ip: String) -> String {
+    let ip = unmapped(ip)
+    guard ip.contains(":"), !isBogon(ip), let address = V6Address(ip) else {
+        return ip
+    }
+    return address.canonicalText
+}
+
 extension LookupResult {
     /// The answer a bogon gets, in the shape the API answers one on a paid plan:
     /// every flag present and false, every detail object present and empty (Web
@@ -154,6 +171,33 @@ struct V6Address: Hashable {
 
     func masked(by mask: V6Address) -> V6Address {
         V6Address(high: high & mask.high, low: low & mask.low)
+    }
+
+    /// RFC 5952's text: lowercase hex, no leading zeros, and the first longest
+    /// run of two or more zero groups as `::`, a single zero group never.
+    var canonicalText: String {
+        let groups = (0..<8).map { index in
+            UInt16(truncatingIfNeeded: (index < 4 ? high : low) >> UInt64(48 - 16 * (index % 4)))
+        }
+        var best = (start: 0, length: 0)
+        var run = (start: 0, length: 0)
+        for (index, group) in groups.enumerated() {
+            if group != 0 {
+                run = (start: index + 1, length: 0)
+                continue
+            }
+            run.length += 1
+            if run.length > best.length {
+                best = run
+            }
+        }
+        func hex(_ groups: ArraySlice<UInt16>) -> String {
+            groups.map { String($0, radix: 16) }.joined(separator: ":")
+        }
+        guard best.length >= 2 else {
+            return hex(groups[...])
+        }
+        return hex(groups[..<best.start]) + "::" + hex(groups[(best.start + best.length)...])
     }
 }
 

@@ -15,6 +15,7 @@ struct Corpus: Decodable, Sendable {
     let formats: [String]
     let isBogon: [BogonCase]
     let ipv4Mapped: [MappedCase]
+    let ipv6Spellings: [SpellingCase]
     let bogonResponse: BogonResponse
     let lookup: [LookupCase]
     let batch: [BatchCase]
@@ -62,6 +63,14 @@ struct Corpus: Decodable, Sendable {
         let ip: String
         let carries: String
         let expect: Bool
+        let why: String
+    }
+
+    /// One IPv6 address in the spellings a header can carry: `carries` is the text
+    /// the API answers it in, and the one every spelling is cached and sent as.
+    struct SpellingCase: Decodable, Sendable {
+        let carries: String
+        let ips: [String]
         let why: String
     }
 

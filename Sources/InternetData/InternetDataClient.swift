@@ -109,8 +109,10 @@ public struct InternetDataClient: Sendable {
     /// plan shows.
     ///
     /// A bogon is answered locally and never reaches the network. Everything
-    /// else is served, then cached for this instance. An AS or a domain is not an
-    /// address: ask ``lookupASN(_:retries:timeout:)`` or
+    /// else is served, then cached for this instance. An IPv6 address is cached
+    /// and sent in its canonical text (RFC 5952), so its spellings are one entry
+    /// and one request, and an IPv4-mapped one is the IPv4 address it carries. An
+    /// AS or a domain is not an address: ask ``lookupASN(_:retries:timeout:)`` or
     /// ``lookupDomain(_:retries:timeout:)``, since this call refuses one as
     /// ``InternetDataErrorKind/badRequest`` before sending anything.
     ///
@@ -150,8 +152,8 @@ public struct InternetDataClient: Sendable {
         if let retries {
             try checkRetries(retries)
         }
-        // Judged, cached and sent as the IPv4 address it carries, if it is mapped.
-        let ip = unmapped(ip)
+        // Judged, cached and sent as the address it carries.
+        let ip = carriedAddress(ip)
         // The API answers an AS or a domain at the same path, in a shape this call
         // cannot read, so a string that is no address is refused here instead.
         guard isAddress(ip) else {
@@ -411,8 +413,9 @@ public struct InternetDataClient: Sendable {
     /// `userAgents` is keyed by the address as it is in `ips`; on a paid plan that
     /// includes it that address's answer carries ``LookupResult/userAgent``, as a
     /// lookup's does, and is cached on the pair. An address it leaves out, or names with
-    /// an empty agent, is sent without one. Two spellings of one IPv4-mapped
-    /// address are sent once, with the first spelling's agent.
+    /// an empty agent, is sent without one. Two spellings of one address (an
+    /// IPv4-mapped one, or an IPv6 one written out or in capitals) are sent once,
+    /// with the first spelling's agent.
     public func lookupBatch(
         _ ips: some Sequence<String>, userAgents: [String: String],
         options: BatchOptions = BatchOptions(),
@@ -434,8 +437,8 @@ public struct InternetDataClient: Sendable {
             try checkRetries(retries)
         }
 
-        // An IPv4-mapped address is sent as the address it carries, once however
-        // many of its spellings were asked, and answered under each one asked.
+        // An address is sent as the address it carries, once however many of its
+        // spellings were asked, and answered under each one asked.
         var asked: [String] = []
         var seenAsked: Set<String> = []
         var keys: [String] = []
@@ -444,7 +447,7 @@ public struct InternetDataClient: Sendable {
         var agents: [String: String] = [:]
         for ip in ips where seenAsked.insert(ip).inserted {
             asked.append(ip)
-            let carried = unmapped(ip)
+            let carried = carriedAddress(ip)
             if seen.insert(carried).inserted {
                 keys.append(carried)
                 agents[carried] = agent(userAgents[ip])
@@ -529,7 +532,7 @@ public struct InternetDataClient: Sendable {
         var byAsked: [String: BatchResults.Outcome] = [:]
         byAsked.reserveCapacity(asked.count)
         for ip in asked {
-            byAsked[ip] = outcomes[unmapped(ip)]
+            byAsked[ip] = outcomes[carriedAddress(ip)]
         }
         return BatchResults(keys: asked, outcomes: byAsked)
     }
