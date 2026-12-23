@@ -67,7 +67,7 @@ let client = InternetDataClient(options: .init(apiKey: key, concurrency: 32, ret
 
 ### When your quota is spent
 
-The API answers a spent quota with a `429` without `Retry-After`: your organization's quota is spent (or a paid key's overage cap is reached), and it lasts until the quota resets, so the call throws `quotaExceeded` and never retries it. A batch holds it as that address's error. An answer that carries `capReached` true (none does today) throws the same kind, so a program never runs on without the fields it was built on without anyone noticing. That error has status 200, is never retried, and carries the answer in `result`, typed as the call's: `.lookup` for `lookup`, `myIP` and a batch entry, `.asn` for `lookupASN` and `.domain` for `lookupDomain`. No option turns it off, and catching it is how you carry on:
+The API answers a spent quota with a `429` without `Retry-After`: your organization's quota is spent (or a paid key's overage cap is reached), and it lasts until the quota resets, so the call throws `quotaExceeded` and never retries it. An address using no key has a quota of its own, refused the same way. A batch holds it as that address's error. An answer that carries `capReached` true (none does today) throws the same kind, so a program never runs on without the fields it was built on without anyone noticing. That error has status 200, is never retried, and carries the answer in `result`, typed as the call's: `.lookup` for `lookup`, `myIP` and a batch entry, `.asn` for `lookupASN` and `.domain` for `lookupDomain`. No option turns it off, and catching it is how you carry on:
 
 ```swift
 do {

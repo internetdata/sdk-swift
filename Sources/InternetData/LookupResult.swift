@@ -27,7 +27,7 @@ public struct LookupResult: Sendable, Hashable {
     public let isBogon: Bool
     /// In VPN IP: a VPN service's server. On a paid plan that includes it.
     public let isVpn: Bool?
-    /// In Tor IP: a Tor exit.
+    /// In Tor IP: a Tor node.
     public let isTor: Bool
     /// In Relay IP: an anonymizing relay such as iCloud Private Relay.
     public let isRelay: Bool
