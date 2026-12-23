@@ -188,7 +188,7 @@ An answer with `capReached` true (none does today) is cached for a minute at mos
 
 ### Private and reserved addresses
 
-Private, loopback, link-local, documentation and multicast addresses (and their IPv6 equivalents, including the 6to4 and Teredo ranges) are reserved space no database says anything about. The library answers them locally, so they cost no request and no quota:
+Private, loopback, link-local, documentation and multicast addresses (and their IPv6 equivalents, including the 6to4 and Teredo ranges) are reserved space no database says anything about. The library answers them locally, so they cost no request and no quota. An IPv6 address is judged without its zone, so a link-local peer such as `fe80::1%eth0` is one of them:
 
 ```swift
 let result = try await client.lookup("192.168.1.1")

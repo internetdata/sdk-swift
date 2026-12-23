@@ -34,7 +34,7 @@ struct BogonTests {
     func malformedAddressesAreRejected() {
         for ip in [
             "", "notanip", "1.2.3", "1.2.3.4.5", "256.0.0.1", "1.2.3.-1", "::gggg", "1::2::3",
-            "1:::2", ":1::2", "1::2:",
+            "1:::2", ":1::2", "1::2:", "fe80::1%", "%::1",
         ] {
             #expect(isBogon(ip) == false, "\(ip)")
         }

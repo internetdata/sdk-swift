@@ -3,10 +3,11 @@
 /// IPv6 equivalents and the 6to4 and Teredo ranges that wrap them.
 ///
 /// The API answers these from the address alone, so the client answers them
-/// itself and they never cost a request. The same check is available as
+/// itself and they never cost a request. An IPv6 address is judged without its
+/// zone (`fe80::1%eth0`). The same check is available as
 /// ``InternetDataClient/isBogon(_:)`` on a client you already hold.
 public func isBogon(_ ip: String) -> Bool {
-    let ip = unmapped(ip)
+    let ip = unmapped(unzoned(ip))
     // Routed on the colon rather than by trying both tables: what still has one
     // is IPv6, the IPv4-compatible ::a.b.c.d included, which stays inside ::/96.
     if ip.contains(":") {
@@ -19,6 +20,22 @@ public func isBogon(_ ip: String) -> Bool {
         return false
     }
     return bogonRangesV4.contains { $0.contains(address) }
+}
+
+/// An IPv6 address without its zone, and any other string as given.
+///
+/// The zone names a local interface and is no part of the address. It is cut
+/// from the text, since Foundation and `inet_pton` read one differently on Linux
+/// and on Apple platforms. IPv4 has no zones, and an empty one is none. Read by
+/// scalar, so no character after the `%` can join it and hide it.
+func unzoned(_ ip: String) -> String {
+    let text = ip.unicodeScalars
+    guard let percent = text.firstIndex(of: "%"), text[..<percent].contains(":"),
+        text.index(after: percent) < text.endIndex
+    else {
+        return ip
+    }
+    return String(text[..<percent])
 }
 
 /// The IPv4 address an IPv4-mapped IPv6 address (`::ffff:a.b.c.d`, in any
@@ -140,9 +157,11 @@ struct V6Address: Hashable {
     }
 }
 
-/// Whether a string is an IPv4 or an IPv6 address, read as the bogon ranges are.
+/// Whether a string is an IPv4 or an IPv6 address, read as the bogon ranges are:
+/// an IPv6 one with or without a zone.
 func isAddress(_ ip: String) -> Bool {
-    ip.contains(":") ? V6Address(ip) != nil : v4ToInt(ip) != nil
+    let ip = unzoned(ip)
+    return ip.contains(":") ? V6Address(ip) != nil : v4ToInt(ip) != nil
 }
 
 func v4ToInt(_ ip: String) -> UInt32? {
