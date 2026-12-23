@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.4.2 - 2026-12-23
+
+### Fixes
+
+- Judge a zoned IPv6 address without its zone ([`7118dca`](https://github.com/internetdata/sdk-swift/commit/7118dca26cbc5f04d236233d3a2a465ac4f8274e))
+- Cache: one entry for every spelling of an IPv6 address ([`3b388c7`](https://github.com/internetdata/sdk-swift/commit/3b388c748ce10786d5f11c7f82bc099d682f8687))
+- Cache: never mix an address's answer with another's user agent ([`546f555`](https://github.com/internetdata/sdk-swift/commit/546f5559e0e4308f9f25e4e22c9f2656781b2a81))
+- Refuse an address whose :: stands for no group ([`7bcd73f`](https://github.com/internetdata/sdk-swift/commit/7bcd73f1b4624e75ea67b97fc490de9b9d120791))
+- Spec 2026.12.22.2: a spent quota, and is_tor as any Tor node ([`b34f679`](https://github.com/internetdata/sdk-swift/commit/b34f679628a323428c01c143f27fe315c2086275))
+- Spec 2026.12.22: the 429 for a day's keyless lookups, and how sure a confidence is ([`5c3c3ac`](https://github.com/internetdata/sdk-swift/commit/5c3c3ac85e93e4dcb256c651ca36b1790a9e5a04))
+
 ## 4.4.1 - 2026-12-20
 
 ### Fixes
