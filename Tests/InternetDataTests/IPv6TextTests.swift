@@ -39,4 +39,14 @@ struct IPv6TextTests {
         #expect(carriedAddress("::FFFF:8.8.8.8") == "8.8.8.8")
         #expect(carriedAddress("::ffff:10.0.0.1") == "10.0.0.1")
     }
+
+    @Test("a `::` that stands for no group makes no address, so it is not rewritten")
+    func aRunOfNoGroupsIsNoAddress() {
+        let texts = ["2606:4700:1:2::3:4:5:6", "fe80::1:2:3:4:5:6:7", "2606:1.2.3.4::1"]
+        for text in texts {
+            #expect(isAddress(text) == false, "\(text)")
+            #expect(carriedAddress(text) == text, "\(text)")
+        }
+        #expect(carriedAddress("2606:2:3:4:5:6:7::") == "2606:2:3:4:5:6:7:0")
+    }
 }

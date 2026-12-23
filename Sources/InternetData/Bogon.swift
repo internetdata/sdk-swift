@@ -244,7 +244,8 @@ extension V6Address {
             // (1:::2) fails the group check below rather than being read as one.
             let head = Self.split(text[text.startIndex..<run.lowerBound])
             let tail = Self.split(text[run.upperBound...])
-            guard head.count + tail.count <= 8 else {
+            // `::` stands for at least one group.
+            guard head.count + tail.count <= 7 else {
                 return nil
             }
             groups = head + Array(repeating: Substring("0"), count: 8 - head.count - tail.count) + tail
