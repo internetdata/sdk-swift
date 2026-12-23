@@ -95,13 +95,14 @@ actor ResultCache {
 
     /// The entry for `ip` looked up with `userAgent`. An answer to a lookup that
     /// sent one carries its verdict, so it is held apart from the address's plain
-    /// answer and from another agent's. NUL never occurs in an address, so no two
-    /// pairs share a key; an empty agent is none, as the API reads it.
+    /// answer and from another agent's. A zone can hold any text, so the pair's
+    /// key opens with a space, as no address does, and says how long the address
+    /// is; an empty agent is none, as the API reads it.
     static func key(_ ip: String, _ userAgent: String?) -> String {
         guard let userAgent, !userAgent.isEmpty else {
             return ip
         }
-        return ip + "\u{0}" + userAgent
+        return " \(ip.utf8.count) \(ip)\(userAgent)"
     }
 
     /// The answer to `ip` if it is fresh, or else whether this caller sends the
