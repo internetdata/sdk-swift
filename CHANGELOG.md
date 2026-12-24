@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.4.3 - 2026-12-24
+
+### Fixes
+
+- Download to a file: replace the old file in one step, never remove it first ([`9938e1c`](https://github.com/internetdata/sdk-swift/commit/9938e1c7ff656db14e629e3aa7c506acd91ee6ff))
+- Require swift-nio-ssl 2.37.2, swift-nio-http2 1.45.0 and swift-nio-extras 1.35.5 ([`22a36a8`](https://github.com/internetdata/sdk-swift/commit/22a36a81626865f784097b3b4e0d2b0559a32ea1))
+
 ## 4.4.2 - 2026-12-23
 
 ### Fixes
