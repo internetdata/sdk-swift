@@ -19,6 +19,16 @@ let package = Package(
         .package(url: "https://github.com/apple/swift-http-types", from: "1.4.0"),
         .package(url: "https://github.com/swift-server/swift-openapi-async-http-client", from: "1.5.0"),
         .package(url: "https://github.com/swift-server/async-http-client", from: "1.36.1"),
+        // The next three carry every request and come in through async-http-client,
+        // whose own floors let a resolve pick a version with a published advisory.
+        // TLS: 2.37.2 fixes GHSA-xfxg-9975-pc2j.
+        .package(url: "https://github.com/apple/swift-nio-ssl", from: "2.37.2"),
+        // HTTP/2: 1.45.0 fixes GHSA-xvr7-p2c6-j83w, GHSA-4px2-pw77-vc85 and
+        // GHSA-q3g2-m552-3r9c.
+        .package(url: "https://github.com/apple/swift-nio-http2", from: "1.45.0"),
+        // Compression and SOCKS: 1.35.5 fixes GHSA-6ph5-fww6-vfwv,
+        // GHSA-mq2p-gh4h-r8p6, GHSA-hxjr-58fq-5qcv and GHSA-phfq-74wg-p8mw.
+        .package(url: "https://github.com/apple/swift-nio-extras", from: "1.35.5"),
         // SHA-256 for the PKCE challenge, which Foundation lacks on Linux, already in
         // the graph via async-http-client. 4.5.1 fixes GHSA-8q93-f6xh-4f6f.
         .package(url: "https://github.com/apple/swift-crypto", "4.5.1"..<"5.0.0"),
@@ -36,6 +46,9 @@ let package = Package(
                 .product(name: "OpenAPIAsyncHTTPClient", package: "swift-openapi-async-http-client"),
                 .product(name: "AsyncHTTPClient", package: "async-http-client"),
                 .product(name: "Crypto", package: "swift-crypto"),
+                .product(name: "NIOSSL", package: "swift-nio-ssl"),
+                .product(name: "NIOHTTP2", package: "swift-nio-http2"),
+                .product(name: "NIOHTTPCompression", package: "swift-nio-extras"),
             ],
             plugins: [
                 .plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator"),
