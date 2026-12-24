@@ -26,8 +26,8 @@ struct ClientTests {
         await #expect(stub.authorizations == ["Bearer sk-test", "Bearer sk-test"])
     }
 
-    // Today every endpoint is licensed, so a keyless client only ever gets a
-    // 401. It still has to BUILD and to send no credential at all: an empty key
+    // Every database endpoint is licensed, so a keyless client gets a 401 from
+    // each. It still has to BUILD and to send no credential at all: an empty key
     // is what an unset `${{ secrets.X }}` interpolates to, and `Bearer ` with
     // nothing behind it is a worse answer than no header.
     @Test("a keyless client builds and sends no authorization header")

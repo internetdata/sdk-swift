@@ -14,10 +14,9 @@ import Testing
 /// FIRST, so a license change can never quietly pull gigabytes through CI.
 @Suite("Staging database")
 struct DatabaseTests {
-    /// 8 MiB. The licensed files are measured in hundreds of bytes, so three
-    /// orders of magnitude of headroom: tripping this means the suite is
-    /// pointed somewhere unintended, which is exactly when a transfer must not
-    /// go ahead. Published databases reach 5 GiB.
+    /// 8 MiB. Past it the file is not moved: either the suite is pointed
+    /// somewhere unintended or the smallest licensed database has outgrown CI.
+    /// Published databases reach 5 GiB.
     static let ceiling: Int64 = 8 * 1024 * 1024
 
     @Test("the catalog answers the family shape, and the key reached the wire", Credential.needsKey)

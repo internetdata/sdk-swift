@@ -7,12 +7,11 @@ import OpenAPIRuntime
 public typealias DownloadSink = (ArraySlice<UInt8>) async throws -> Void
 
 /// The licensed database downloads. Access is granted by contract, not
-/// self-serve.
+/// self-serve, and every organization holds the Open databases from the start.
 ///
 /// Reached as ``InternetDataClient/database``; there is no reason to build one
-/// directly. It is the only surface the API has, and it still sits behind a
-/// namespace so that a codebase holding both this client and the VPNDetection
-/// one spells the same call the same way in both.
+/// directly. It sits behind a namespace so that a codebase holding both this
+/// client and the VPNDetection one spells the same call the same way in both.
 ///
 /// Nothing here is cached, deliberately. The catalog a key may see depends on
 /// the licenses its organization holds, so an answer cached against one key is
