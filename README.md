@@ -273,7 +273,7 @@ Not every database is built in every format: the `_provider` catalogs are keyed 
 
 ### Downloading
 
-`download` streams straight to disk, so nothing bigger than a single chunk is ever held in memory whatever the file weighs. It writes a neighbouring `.part` file and renames it on success, so a transfer that dies half way leaves nothing that reads as a whole database:
+`download` streams straight to disk, so nothing bigger than a single chunk is ever held in memory whatever the file weighs. It writes a neighbouring `.part` file and renames it over the destination in one step on success, so a transfer that dies half way leaves nothing that reads as a whole database, and a file already there stays until the new one takes its place:
 
 ```swift
 let written = try await client.database.download(

@@ -747,6 +747,65 @@ struct DownloadTransferTests {
         )
     }
 
+    @Test("a move into place that fails leaves the file that was there")
+    func aFailedMoveKeepsTheOldFile() async throws {
+        let directory = try scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let destination = directory.appendingPathComponent("bogon_ip_v1.csv.gz")
+        try Data("old".utf8).write(to: destination)
+        let part = destination.appendingPathExtension("part")
+        // With the `.part` gone before the transfer ends, there is nothing to move.
+        let storage = FileStorage { try FileManager.default.removeItem(at: part) }
+        let client = InternetDataClient(options: .init(apiKey: "key", retries: 0, transport: storage))
+
+        await #expect(throws: (any Error).self) {
+            try await client.database.download("bogon_ip_v1", format: .csvgz, to: destination)
+        }
+
+        #expect(try Data(contentsOf: destination) == Data("old".utf8))
+    }
+
+    @Test("a directory where the file should go is refused, and keeps what it holds")
+    func aDirectoryAtTheDestinationIsKept() async throws {
+        let directory = try scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let destination = directory.appendingPathComponent("databases")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let kept = destination.appendingPathComponent("kept")
+        try Data("old".utf8).write(to: kept)
+        let client = InternetDataClient(options: .init(apiKey: "key", transport: FileStorage()))
+
+        await #expect(throws: (any Error).self) {
+            try await client.database.download("bogon_ip_v1", format: .csvgz, to: destination)
+        }
+
+        #expect(try Data(contentsOf: kept) == Data("old".utf8))
+        #expect(FileManager.default.fileExists(atPath: destination.path + ".part") == false)
+    }
+
+    // Removing the old file and then moving the new one in leaves a moment with
+    // neither, which a reader on another thread lands in.
+    @Test("there is never a moment without a file while it is replaced")
+    func theFileIsNeverMissingWhileReplaced() async throws {
+        let directory = try scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let destination = directory.appendingPathComponent("bogon_ip_v1.csv.gz")
+        try Data("old".utf8).write(to: destination)
+        let client = InternetDataClient(options: .init(apiKey: "key", transport: FileStorage()))
+        let watch = PathWatch(destination.path)
+        while watch.seen.looks == 0 {
+            await Task.yield()
+        }
+
+        for _ in 0..<200 {
+            _ = try await client.database.download("bogon_ip_v1", format: .csvgz, to: destination)
+        }
+        let seen = watch.stop()
+
+        #expect(seen.misses == 0, "\(seen.misses) of \(seen.looks) looks found no file")
+        #expect(try Data(contentsOf: destination) == Data("new".utf8))
+    }
+
     @Test("downloadBytes hands back the same bytes")
     func downloadBytesMatchesTheFile() async throws {
         let origins = try await Origins.start(.file(Self.payload))
@@ -837,6 +896,54 @@ struct DownloadTransferTests {
             Task { try? await storage.stop() }
             Task { try? await api.stop() }
         }
+    }
+}
+
+/// An API that redirects and a storage host that answers `new`, in one transport,
+/// with a step run while the file is being fetched.
+struct FileStorage: ClientTransport {
+    var whileFetching: @Sendable () throws -> Void = {}
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        if operationID == "downloadDatabaseV2" {
+            var response = HTTPResponse(status: .found)
+            response.headerFields[.location] = "https://storage.example.test/bogon_ip_v1.csv.gz"
+            return (response, nil)
+        }
+        try whileFetching()
+        return (HTTPResponse(status: .ok), HTTPBody("new"))
+    }
+}
+
+/// Looks for a file from a thread of its own until stopped, and counts the looks
+/// that found none.
+final class PathWatch: @unchecked Sendable {
+    private let lock = NSLock()
+    private let done = DispatchSemaphore(value: 0)
+    private var running = true
+    private var counts = (looks: 0, misses: 0)
+
+    init(_ path: String) {
+        Thread.detachNewThread { [self] in
+            while lock.withLock({ running }) {
+                let found = FileManager.default.fileExists(atPath: path)
+                lock.withLock {
+                    counts.looks += 1
+                    counts.misses += found ? 0 : 1
+                }
+            }
+            done.signal()
+        }
+    }
+
+    var seen: (looks: Int, misses: Int) { lock.withLock { counts } }
+
+    func stop() -> (looks: Int, misses: Int) {
+        lock.withLock { running = false }
+        done.wait()
+        return seen
     }
 }
 

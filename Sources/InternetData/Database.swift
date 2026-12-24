@@ -178,10 +178,12 @@ public struct DatabaseAPI: Sendable {
     /// Download one database file, streaming it to `fileURL`. Returns the number
     /// of bytes written.
     ///
-    /// The bytes go to a neighboring `.part` file that is renamed on completion,
-    /// so a transfer that dies half way leaves nothing that reads as a whole
-    /// database. Nothing is held in memory beyond a single chunk, whatever the
-    /// file weighs.
+    /// The bytes go to a neighboring `.part` file that is renamed over `fileURL`
+    /// on completion, in one step: a file already there stays until the new one
+    /// takes its place, and a transfer that dies half way leaves nothing that
+    /// reads as a whole database. A `fileURL` that names a directory fails the
+    /// call. Nothing is held in memory beyond a single chunk, whatever the file
+    /// weighs.
     ///
     /// A failure DURING the transfer surfaces as the underlying error rather
     /// than an ``InternetDataError``: a reset socket and a full disk are
@@ -213,10 +215,7 @@ public struct DatabaseAPI: Sendable {
                 try handle.write(contentsOf: chunk)
             }
             try handle.close()
-            if manager.fileExists(atPath: fileURL.path) {
-                try manager.removeItem(at: fileURL)
-            }
-            try manager.moveItem(at: partial, to: fileURL)
+            try replace(fileURL, with: partial)
             return written
         } catch {
             try? handle.close()
@@ -319,6 +318,16 @@ public struct DatabaseAPI: Sendable {
                 return body
             }
         }
+    }
+}
+
+// `rename` puts the new file over the old one in one step, so the name always has
+// a file and a move that fails leaves the old one as it was. `FileManager`'s
+// `moveItem` won't overwrite, and removing the old file first leaves a moment
+// with none.
+private func replace(_ destination: URL, with source: URL) throws {
+    guard rename(source.path, destination.path) == 0 else {
+        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
 }
 
