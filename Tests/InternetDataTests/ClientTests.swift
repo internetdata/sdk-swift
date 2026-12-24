@@ -628,6 +628,22 @@ struct DownloadRedirectTests {
         #expect(storage.receivedPaths == [path])
     }
 
+    @Test("a redirect with an empty or missing Location is retried, and never a link",
+          arguments: [["Location": ""], [:]])
+    func noUsableLocationIsAServerError(headers: [String: String]) async throws {
+        let stub = StubTransport([StubTransport.downloadPath: .init(status: 302, headers: headers)])
+        let client = InternetDataClient(options: .init(apiKey: "key", transport: stub))
+
+        let failure = await #expect(throws: InternetDataError.self) {
+            _ = try await client.database.downloadURL(id: "bogon_ip_v1", format: .csvgz)
+        }
+
+        #expect(failure?.kind == .serverError)
+        #expect(failure?.isRetryable == true)
+        #expect(failure?.status == 302)
+        await #expect(stub.callCount == 3)
+    }
+
     @Test("a transport that does follow redirects is refused before the body is read")
     func aFollowingTransportIsRefused() async throws {
         let storage = try await TestOrigin.start { _ in .neverEndingGigabyte }
