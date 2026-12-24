@@ -33,7 +33,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: swift --version
-      - run: swift test
+      # One test at a time: the suite bounds how long a timeout takes on the wall
+      # clock, which a busy runner overruns when tests run side by side.
+      - run: swift test --no-parallel
 
   # `swift build` only ever targets the host, so the declared iOS floor would be
   # a claim nothing checks. This compiles the library for it.
