@@ -20,9 +20,18 @@ jobs:
         # is not decorative: swift-openapi-generator's own tools version is 6.1,
         # so nothing older can resolve this package at all.
         swift: ['6.1', '6.3']
+        dependencies: [locked]
+        # Package.resolved stays on versions 6.1 can build, which leaves out
+        # swift-crypto 5: it needs 6.2, and 6.1 refuses a lock that names it.
+        # This leg resolves what a new app on a current Swift gets.
+        include:
+          - swift: '6.3'
+            dependencies: newest
     container: swift:${{ matrix.swift }}
     steps:
       - uses: actions/checkout@v7
+      - if: matrix.dependencies == 'newest'
+        run: swift package update
       - run: swift build
       - run: swift test
 

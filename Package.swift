@@ -30,8 +30,11 @@ let package = Package(
         // GHSA-mq2p-gh4h-r8p6, GHSA-hxjr-58fq-5qcv and GHSA-phfq-74wg-p8mw.
         .package(url: "https://github.com/apple/swift-nio-extras", from: "1.35.5"),
         // SHA-256 for the PKCE challenge, which Foundation lacks on Linux, already in
-        // the graph via async-http-client. 4.5.1 fixes GHSA-8q93-f6xh-4f6f.
-        .package(url: "https://github.com/apple/swift-crypto", "4.5.1"..<"5.0.0"),
+        // the graph via async-http-client. 4.5.1 fixes GHSA-8q93-f6xh-4f6f. 5.1.2
+        // fixes GHSA-rch3-xxjq-365j, GHSA-jwv7-rv4f-rff2 and GHSA-c24m-vphm-p22w, none
+        // of them in SHA-256, and needs Swift 6.2, so the floor stays where 6.1 can
+        // resolve it.
+        .package(url: "https://github.com/apple/swift-crypto", "4.5.1"..<"6.0.0"),
         // Test only: local HTTP origins that prove the download redirect is never
         // followed, already in the graph via async-http-client. 2.106.0 fixes
         // GHSA-jxv2-8c92-h44j and GHSA-f9ww-2gg7-g965.
