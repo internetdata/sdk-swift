@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.4.4 - 2026-12-25
+
+### Fixes
+
+- Accept swift-crypto 5 ([`6cba36d`](https://github.com/internetdata/sdk-swift/commit/6cba36d536bbbb42834bc608a9367a1185348a1c))
+
 ## 4.4.3 - 2026-12-24
 
 ### Fixes
