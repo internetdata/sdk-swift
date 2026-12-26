@@ -497,7 +497,7 @@ struct LookupTests {
         let failure = await #expect(throws: InternetDataError.self) { try await client.lookup("example.com") }
         #expect(
             failure?.message
-                == "'example.com' is not an IP address: look up an AS with lookupASN, and a domain with lookupDomain",
+                == "not an IP address: look up an AS with lookupASN, and a domain with lookupDomain",
         )
         #expect(failure?.isRetryable == false)
 

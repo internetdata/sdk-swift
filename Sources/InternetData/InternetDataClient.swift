@@ -157,9 +157,10 @@ public struct InternetDataClient: Sendable {
         // The API answers an AS or a domain at the same path, in a shape this call
         // cannot read, so a string that is no address is refused here instead.
         guard isAddress(ip) else {
+            // Never the text: a visitor may have written it into a forwarded header.
             throw InternetDataError(
                 kind: .badRequest,
-                message: "'\(ip)' is not an IP address: look up an AS with lookupASN, and a domain with lookupDomain",
+                message: "not an IP address: look up an AS with lookupASN, and a domain with lookupDomain",
             )
         }
         if isBogon(ip) {
