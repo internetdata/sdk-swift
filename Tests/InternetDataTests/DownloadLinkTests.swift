@@ -1,0 +1,127 @@
+import Foundation
+import HTTPTypes
+import OpenAPIRuntime
+import Testing
+
+@testable import InternetData
+
+/// A download link that can't be fetched ends as the library's own error, which
+/// holds no part of the signed link.
+@Suite("A download link that can't be fetched")
+struct DownloadLinkTests {
+    private static let signature = "X-Amz-Signature=5ec7e75ec7e7"
+
+    private static func client(_ api: TestOrigin) -> InternetDataClient {
+        InternetDataClient(options: .init(
+            // A closed port is tried again until the deadline, so a short one.
+            apiKey: "key", baseURL: URL(string: "http://127.0.0.1:\(api.port)")!, retries: 0, timeout: .seconds(5),
+        ))
+    }
+
+    // Both transfers, each checked for the link's parts in everything it prints.
+    private static func expectOwnError(_ client: InternetDataClient, _ link: String) async {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let calls: [() async throws -> Void] = [
+            { _ = try await client.database.downloadBytes("vpn_ip_v1", format: .mmdb) },
+            { _ = try await client.database.download("vpn_ip_v1", format: .mmdb, to: file) },
+        ]
+        for call in calls {
+            do {
+                try await call()
+                Issue.record("\(link): the transfer went through")
+            } catch {
+                var text = "\(error)\n\(String(reflecting: error))\n\(error.localizedDescription)\n"
+                dump(error, to: &text)
+                #expect(error is InternetDataError, "\(link): \(text)")
+                #expect(!text.contains("5ec7e7") && !text.contains("X-Amz"), "\(link): \(text)")
+            }
+        }
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test(
+        "a link the transport can't use",
+        arguments: [
+            "/databases/vpn_ip_v1.mmdb", "databases/vpn_ip_v1.mmdb", "//127.0.0.1:1/vpn_ip_v1.mmdb",
+            "http://127.0.0.1:1/vpn_ip_v1.mmdb", "http://user:pw@127.0.0.1:1/vpn_ip_v1.mmdb",
+            "http://no-such-host.invalid/vpn_ip_v1.mmdb", "http:///vpn_ip_v1.mmdb",
+            "http://[not-an-address]/vpn_ip_v1.mmdb", "http://exa mple.com/vpn_ip_v1.mmdb",
+            "ftp://127.0.0.1/vpn_ip_v1.mmdb", "file:///etc/vpn_ip_v1.mmdb", "http://127.0.0.1:x/vpn_ip_v1.mmdb",
+        ],
+    )
+    func anUnusableLinkIsOurError(_ target: String) async throws {
+        let link = "\(target)?\(Self.signature)"
+        let api = try await TestOrigin.start { _ in .redirect(to: link) }
+        defer { Task { try? await api.stop() } }
+
+        await Self.expectOwnError(Self.client(api), link)
+    }
+
+    @Test("a transfer dropped part way through")
+    func aDroppedTransferIsOurError() async throws {
+        let storage = try await TestOrigin.start { _ in .truncated(promising: 4096, writing: 16) }
+        let link = "http://127.0.0.1:\(storage.port)/vpn_ip_v1.mmdb?\(Self.signature)"
+        let api = try await TestOrigin.start { _ in .redirect(to: link) }
+        defer {
+            Task {
+                try? await storage.stop()
+                try? await api.stop()
+            }
+        }
+
+        await Self.expectOwnError(Self.client(api), link)
+    }
+
+    // What the caller's own sink throws is theirs, and reaches them as it was thrown.
+    @Test("a sink's own failure is thrown as it is")
+    func aSinkFailureIsUnchanged() async throws {
+        struct Full: Error {}
+        let storage = try await TestOrigin.start { _ in .file([1, 2, 3]) }
+        let link = "http://127.0.0.1:\(storage.port)/vpn_ip_v1.mmdb?\(Self.signature)"
+        let api = try await TestOrigin.start { _ in .redirect(to: link) }
+        defer {
+            Task {
+                try? await storage.stop()
+                try? await api.stop()
+            }
+        }
+
+        await #expect(throws: Full.self) {
+            try await Self.client(api).database.download("vpn_ip_v1", format: .mmdb) { _ in throw Full() }
+        }
+    }
+
+    // A custom transport may quote the whole URL it was given, as URLSession does.
+    @Test("a transport that quotes the link in its error")
+    func aTransportThatQuotesTheLink() async throws {
+        let api = try await TestOrigin.start { _ in
+            .redirect(to: "https://storage.example.com/vpn_ip_v1.mmdb?\(Self.signature)")
+        }
+        defer { Task { try? await api.stop() } }
+        let client = InternetDataClient(options: .init(
+            apiKey: "key", baseURL: URL(string: "http://127.0.0.1:\(api.port)")!, retries: 1,
+            transport: QuotingTransport(),
+        ))
+
+        await Self.expectOwnError(client, "a quoted link")
+    }
+}
+
+/// Fails object storage's request, and a body it serves, with an error holding the
+/// whole link; every other request goes out as usual.
+private struct QuotingTransport: ClientTransport {
+    struct Quoting: Error {
+        let link: String
+    }
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        guard operationID != "downloadDatabaseFile" else {
+            throw Quoting(link: baseURL.absoluteString + (request.path ?? ""))
+        }
+        return try await DefaultTransport.shared.send(
+            request, body: body, baseURL: baseURL, operationID: operationID,
+        )
+    }
+}
