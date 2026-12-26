@@ -154,6 +154,9 @@ public struct InternetDataClient: Sendable {
         }
         // Judged, cached and sent as the address it carries.
         let ip = carriedAddress(ip)
+        if isBogon(ip) {
+            return LookupResult.bogon(ip)
+        }
         // The API answers an AS or a domain at the same path, in a shape this call
         // cannot read, so a string that is no address is refused here instead.
         guard isAddress(ip) else {
@@ -162,9 +165,6 @@ public struct InternetDataClient: Sendable {
                 kind: .badRequest,
                 message: "not an IP address: look up an AS with lookupASN, and a domain with lookupDomain",
             )
-        }
-        if isBogon(ip) {
-            return LookupResult.bogon(ip)
         }
         let userAgent = agent(userAgent)
         guard let cache else {

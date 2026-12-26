@@ -201,11 +201,15 @@ struct V6Address: Hashable {
     }
 }
 
-/// Whether a string is an IPv4 or an IPv6 address, read as the bogon ranges are:
-/// an IPv6 one with or without a zone.
+/// Whether a lookup may send a string that is no bogon: an IPv4 or an IPv6
+/// address, the latter with or without a zone. An IPv4 octet with a leading zero
+/// is refused, as the API refuses it, though ``isBogon(_:)`` reads one.
 func isAddress(_ ip: String) -> Bool {
     let ip = unzoned(ip)
-    return ip.contains(":") ? V6Address(ip) != nil : v4ToInt(ip) != nil
+    if ip.contains(":") {
+        return V6Address(ip) != nil
+    }
+    return v4ToInt(ip) != nil && ip.split(separator: ".").allSatisfy { $0 == "0" || !$0.hasPrefix("0") }
 }
 
 func v4ToInt(_ ip: String) -> UInt32? {
