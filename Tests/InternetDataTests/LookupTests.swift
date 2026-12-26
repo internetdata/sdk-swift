@@ -261,9 +261,9 @@ struct LookupTests {
         ]
         // Each member a value of its own, the point two doubles, so a swapped pair reads back wrong.
         body["place"] = [
-            "category": "airport", "name": "Heathrow Airport", "brand": "Heathrow Airport Holdings",
-            "latitude": 51.4775, "longitude": -0.46139, "city": "West Drayton", "country": "GB", "iata": "LHR",
-            "confidence": "medium",
+            "category": "airport", "name": "London Heathrow Airport", "brand": "Heathrow Airport Holdings",
+            "latitude": 51.472, "longitude": -0.46145, "city": "London", "country": "GB", "iata": "LHR",
+            "confidence": "medium", "region": "England", "coord_precision": "place",
         ]
         body["pubproxy"] = [
             "entry": true, "exit": false, "protocols": ["http", "socks5"], "num_ports": 3, "num_proxies": 4,
@@ -413,9 +413,9 @@ struct LookupTests {
     func placeReadsAbsentServedAndEmpty() async throws {
         func place(_ latitude: Any, _ longitude: Any) -> [String: Any] {
             [
-                "category": "airport", "name": "Heathrow Airport", "brand": "Heathrow Airport Holdings",
-                "latitude": latitude, "longitude": longitude, "city": "West Drayton", "country": "GB",
-                "iata": "LHR", "confidence": "high",
+                "category": "airport", "name": "London Heathrow Airport", "brand": "Heathrow Airport Holdings",
+                "latitude": latitude, "longitude": longitude, "city": "London", "country": "GB",
+                "iata": "LHR", "confidence": "high", "region": "England", "coord_precision": "place",
             ]
         }
         func paid(_ ip: String, _ detail: [String: Any]) -> StubTransport.Route {
@@ -432,7 +432,7 @@ struct LookupTests {
         no["place"] = [String: Any]()
         let stub = StubTransport([
             "1.1.1.1": .json(StubTransport.answer(for: "1.1.1.1")),
-            "2.2.2.2": paid("2.2.2.2", place(51.4775, -0.46139)),
+            "2.2.2.2": paid("2.2.2.2", place(51.472, -0.46145)),
             "3.3.3.3": paid("3.3.3.3", place(NSNull(), NSNull())),
             "4.4.4.4": paid("4.4.4.4", place(0, -2)),
             "5.5.5.5": paid("5.5.5.5", noPoint),
@@ -448,20 +448,20 @@ struct LookupTests {
         #expect(
             numbers.place
                 == PlaceDetail(
-                    category: "airport", name: "Heathrow Airport", brand: "Heathrow Airport Holdings",
-                    latitude: 51.4775, longitude: -0.46139, city: "West Drayton", country: "GB", iata: "LHR",
-                    confidence: "high",
+                    category: "airport", name: "London Heathrow Airport", brand: "Heathrow Airport Holdings",
+                    latitude: 51.472, longitude: -0.46145, city: "London", country: "GB", iata: "LHR",
+                    confidence: "high", region: "England", coordPrecision: "place",
                 ),
         )
         let served = try JSONDecoder().decode(
-            JSONValue.self, from: JSONSerialization.data(withJSONObject: ["place": place(51.4775, -0.46139)]),
+            JSONValue.self, from: JSONSerialization.data(withJSONObject: ["place": place(51.472, -0.46145)]),
         )
         #expect(TypedRead.misread(numbers, served: served.objectValue) == [], "read off its own properties")
 
         let unknown = try await client.lookup("3.3.3.3")
         let detail = try #require(unknown.place)
         #expect(detail.latitude == nil && detail.longitude == nil, "a null point is nil, never 0")
-        #expect(detail.name == "Heathrow Airport" && detail.country == "GB", "the rest of it still reads")
+        #expect(detail.name == "London Heathrow Airport" && detail.country == "GB", "the rest of it still reads")
         #expect(!detail.isEmpty)
 
         let zero = try await client.lookup("4.4.4.4")

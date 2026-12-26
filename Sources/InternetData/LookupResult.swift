@@ -207,9 +207,11 @@ public struct PlaceDetail: Sendable, Hashable {
     public let name: String?
     /// The brand or chain the place belongs to, empty where none is known.
     public let brand: String?
-    /// The place's own latitude, `nil` where it is not known, never 0, or the plan leaves it out.
+    /// The place's latitude, as exact as ``coordPrecision`` says; `nil` for a place that moves, or
+    /// where the plan leaves it out, never 0.
     public let latitude: Double?
-    /// The place's own longitude, `nil` where it is not known, never 0, or the plan leaves it out.
+    /// The place's longitude, as exact as ``coordPrecision`` says; `nil` for a place that moves, or
+    /// where the plan leaves it out, never 0.
     public let longitude: Double?
     /// The place's city, or the range's where the place's is not known; empty for a place that moves.
     public let city: String?
@@ -220,10 +222,15 @@ public struct PlaceDetail: Sendable, Hashable {
     /// `high` or `medium`: how sure we are that the range serves the place, `medium` less sure
     /// than `high`.
     public let confidence: String?
+    /// The region (state or province) that ``city`` is in, empty where it has none or the place moves.
+    public let region: String?
+    /// What ``latitude`` and ``longitude`` point at: `place`, the place itself; `address`, its street
+    /// address; `postal_code` or `city`, the center of either. Empty for a place that moves.
+    public let coordPrecision: String?
 
     public var isEmpty: Bool {
         category == nil && name == nil && brand == nil && latitude == nil && longitude == nil && city == nil
-            && country == nil && iata == nil && confidence == nil
+            && country == nil && iata == nil && confidence == nil && region == nil && coordPrecision == nil
     }
 }
 
@@ -714,13 +721,13 @@ extension PlaceDetail {
         self.init(
             category: wire.category, name: wire.name, brand: wire.brand, latitude: wire.latitude,
             longitude: wire.longitude, city: wire.city, country: wire.country, iata: wire.iata,
-            confidence: wire.confidence,
+            confidence: wire.confidence, region: wire.region, coordPrecision: wire.coordPrecision,
         )
     }
 
     static let empty = PlaceDetail(
         category: nil, name: nil, brand: nil, latitude: nil, longitude: nil, city: nil, country: nil, iata: nil,
-        confidence: nil,
+        confidence: nil, region: nil, coordPrecision: nil,
     )
 }
 

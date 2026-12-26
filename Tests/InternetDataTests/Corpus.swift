@@ -548,7 +548,8 @@ extension PlaceDetail {
             "brand": brand.map { .string($0) }, "latitude": latitude.map { .double($0) },
             "longitude": longitude.map { .double($0) }, "city": city.map { .string($0) },
             "country": country.map { .string($0) }, "iata": iata.map { .string($0) },
-            "confidence": confidence.map { .string($0) },
+            "confidence": confidence.map { .string($0) }, "region": region.map { .string($0) },
+            "coord_precision": coordPrecision.map { .string($0) },
         ])
     }
 }
