@@ -159,7 +159,15 @@ public struct DatabaseAPI: Sendable {
                     )
                 }
                 guard case .found = output else {
-                    throw unexpected(output)
+                    // Never the answer itself: a redirect other than a 302 holds the link.
+                    guard case .undocumented(let status, _) = output else {
+                        throw unexpected(output)
+                    }
+                    throw InternetDataError(
+                        kind: .serverError,
+                        message: "the download endpoint answered \(status) rather than a 302",
+                        status: status,
+                    )
                 }
                 // The header as served: the generated `found.headers.location` is
                 // percent-decoded, which changes what the link's signature covers.
@@ -346,8 +354,12 @@ extension DatabaseAPI: CustomStringConvertible, CustomDebugStringConvertible, Cu
 }
 
 // Never the error's own words but the default client's: a transport's may quote the
-// whole signed link, as URLSession's does.
+// whole signed link, as URLSession's does. One that threw this library's error chose
+// its words, and keeps them.
 private func transferFailure(_ what: String, _ error: any Error) -> InternetDataError {
+    if let ours = error as? InternetDataError {
+        return ours
+    }
     let cause = (error as? HTTPClientError)?.description ?? String(describing: type(of: error))
     return InternetDataError(kind: .network, message: "\(what) (\(cause))")
 }

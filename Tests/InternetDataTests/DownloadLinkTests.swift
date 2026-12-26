@@ -72,6 +72,33 @@ struct DownloadLinkTests {
         await Self.expectOwnError(Self.client(api), link)
     }
 
+    @Test("a redirect other than a 302 keeps its link out of the error", arguments: [301, 303, 307, 308])
+    func anotherRedirectIsOurError(_ status: Int) async throws {
+        let stub = StubTransport([StubTransport.downloadPath: .init(
+            status: status, headers: ["Location": "https://storage.example.com/x?\(Self.signature)"],
+        )])
+        let client = InternetDataClient(options: .init(apiKey: "key", retries: 0, transport: stub))
+
+        await Self.expectOwnError(client, "a \(status)")
+    }
+
+    @Test("what a transport of your own throws as an InternetDataError stays as it is")
+    func ourOwnErrorIsUnchanged() async throws {
+        let api = try await TestOrigin.start { _ in .redirect(to: "https://storage.example.com/x") }
+        defer { Task { try? await api.stop() } }
+        let client = InternetDataClient(options: .init(
+            apiKey: "key", baseURL: URL(string: "http://127.0.0.1:\(api.port)")!, retries: 1,
+            transport: RefusingTransport(),
+        ))
+
+        let failure = await #expect(throws: InternetDataError.self) {
+            try await client.database.downloadBytes("vpn_ip_v1", format: .mmdb)
+        }
+
+        #expect(failure?.kind == .forbidden)
+        #expect(failure?.message == "egress blocked")
+    }
+
     // What the caller's own sink throws is theirs, and reaches them as it was thrown.
     @Test("a sink's own failure is thrown as it is")
     func aSinkFailureIsUnchanged() async throws {
@@ -104,6 +131,20 @@ struct DownloadLinkTests {
         ))
 
         await Self.expectOwnError(client, "a quoted link")
+    }
+}
+
+/// Refuses object storage's request as a transport of the caller's own might.
+private struct RefusingTransport: ClientTransport {
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        guard operationID != "downloadDatabaseFile" else {
+            throw InternetDataError(kind: .forbidden, message: "egress blocked")
+        }
+        return try await DefaultTransport.shared.send(
+            request, body: body, baseURL: baseURL, operationID: operationID,
+        )
     }
 }
 
