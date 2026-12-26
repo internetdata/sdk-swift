@@ -17,13 +17,6 @@ struct HeldFlagTests {
 
     static let objects = ["company", "abuse"]
 
-    @Test("the library refuses a null for the members the tests read as absent")
-    func theListsAgree() {
-        #expect(Set(HeldMembers.flags) == Set(Self.flags.map(\.0)))
-        #expect(Set(HeldMembers.objects) == Set(Self.objects))
-        #expect(HeldMembers.asnMembers == ["type"])
-    }
-
     @Test("an answer without them reads each nil, never false, on every lookup")
     func absentReadsAbsent() async throws {
         let answer = StubTransport.answer(for: "1.1.1.1")

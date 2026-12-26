@@ -90,6 +90,7 @@ struct BatchEntryTests {
             ("null", Data("null".utf8)),
             ("an HTML page", Data("<html>gateway</html>".utf8)),
             ("results of []", Data(#"{"results":[],"errors":{}}"#.utf8)),
+            ("errors of null", Data(#"{"results":{},"errors":null}"#.utf8)),
             ("a cut-off body", Data(#"{"results":{"45.83.91.2":{"ip":"#.utf8)),
         ]
         for (name, body) in bodies {

@@ -58,7 +58,7 @@ public struct InternetDataClient: Sendable {
             middlewares.append(AuthMiddleware(apiKey: apiKey))
         }
         middlewares.append(ErrorMiddleware())
-        middlewares.append(HeldMemberMiddleware())
+        middlewares.append(NullMiddleware())
 
         // Resolved once, because the download path calls object storage straight
         // through the transport rather than through the generated client and has
@@ -616,18 +616,22 @@ public struct InternetDataClient: Sendable {
         let status = Int(response.status.code)
         guard let bytes = try? await ArraySlice(collecting: responseBody ?? HTTPBody(), upTo: .max),
             let envelope = try? answerDecoder().decode(BatchEnvelope.self, from: Data(bytes)),
-            envelope.results != nil || envelope.errors != nil
+            envelope.results != nil || envelope.errors != nil,
+            let served = try? JSONSerialization.jsonObject(with: Data(bytes)) as? [String: Any],
+            !(served["results"] is NSNull), !(served["errors"] is NSNull)
         else {
             throw InternetDataError.unreadable("the response", status: status)
         }
+        // Each entry as served, since the decoded one reads a `null` member as left out.
+        let results = served["results"] as? [String: Any] ?? [:]
         var answers: [String: BatchResults.Outcome] = [:]
         for ip in chunk {
             if let entry = envelope.results?[ip] {
-                guard let served = entry.value else {
+                guard let response = entry.value, results[ip].flatMap({ servedNull(in: $0) }) == nil else {
                     answers[ip] = .failure(.unreadable("the entry for \(ip)", status: status))
                     continue
                 }
-                guard let answer = try? LookupResult(served.response) else {
+                guard let answer = try? LookupResult(response) else {
                     answers[ip] = .failure(.unreadable("the entry for \(ip)", status: status))
                     continue
                 }
@@ -855,7 +859,7 @@ private func authorizationServer(of baseURL: URL) -> URL {
 /// A batch's answer with each entry kept apart, so one the client cannot read
 /// fails only its own address.
 private struct BatchEnvelope: Decodable {
-    var results: [String: Entry<LookupAnswer>]?
+    var results: [String: Entry<Components.Schemas.LookupResponse>]?
     var errors: [String: Entry<Components.Schemas.BatchLookupError>]?
 
     /// One entry, or nil where it could not be read.

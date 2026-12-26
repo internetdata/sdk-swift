@@ -215,83 +215,31 @@ struct ErrorMiddleware: ClientMiddleware {
     }
 }
 
-/// The members the spec stopped requiring because the basics leave them out: the eight
-/// flags (2026.11.26), `asn.type` (2026.11.27), and `company` and `abuse` (2026.11.28).
-/// An answer without one reads it `nil` (``LookupResult``).
+/// The first member a lookup's answer serves as `null`, by its path, or nil.
 ///
-/// The generated optional reads a served `null` as absent, where the spec's required
-/// member refused it, so a `null` is refused here, ahead of the generated decoder. A
-/// present `company` or `abuse` still has its own required members checked by the
-/// generated type: `name` and `domain`, and `email`.
-enum HeldMembers {
-    static let flags = [
-        "is_bot", "is_carrier", "is_satellite", "is_ssh", "is_smtp", "is_web", "is_dns_resolver",
-        "is_bittorrent",
-    ]
-    static let objects = ["company", "abuse"]
-    /// The held members of the AS object.
-    static let asnMembers = ["type"]
-
-    /// The first of them the object being decoded serves as `null`.
-    static func nullMember(in decoder: any Decoder) -> String? {
-        guard let members = try? decoder.container(keyedBy: Member.self) else {
-            return nil
-        }
-        if let name = (flags + objects).first(where: { isNull($0, in: members) }) {
-            return name
-        }
-        let asn = Member(stringValue: "asn")
-        guard members.contains(asn), let inner = try? members.nestedContainer(keyedBy: Member.self, forKey: asn)
-        else {
-            return nil
-        }
-        return asnMembers.first { isNull($0, in: inner) }.map { "asn.\($0)" }
+/// The spec allows a `null` for a place's point alone, while the generated reader
+/// takes one for an optional member as the member left out: a `vpn` or a
+/// `location.city` of `null` read as one your plan does not include. The answer
+/// itself being `null` is the decoder's to refuse.
+func servedNull(in value: Any, at path: String = "") -> String? {
+    if value is NSNull {
+        return path.isEmpty || path == "place.latitude" || path == "place.longitude" ? nil : path
     }
-
-    private static func isNull(_ name: String, in members: KeyedDecodingContainer<Member>) -> Bool {
-        let key = Member(stringValue: name)
-        return members.contains(key) && (try? members.decodeNil(forKey: key)) == true
+    if let members = value as? [String: Any] {
+        return members.lazy.compactMap { name, member in
+            servedNull(in: member, at: path.isEmpty ? name : "\(path).\(name)")
+        }.first
     }
-
-    struct Member: CodingKey {
-        let stringValue: String
-        let intValue: Int? = nil
-
-        init(stringValue: String) {
-            self.stringValue = stringValue
-        }
-
-        init?(intValue: Int) {
-            nil
-        }
+    if let items = value as? [Any] {
+        return items.lazy.compactMap { servedNull(in: $0, at: "\(path)[]") }.first
     }
+    return nil
 }
 
-/// A lookup answer as the generated type reads it, a held member served as `null` refused.
-struct LookupAnswer: Decodable {
-    let response: Components.Schemas.LookupResponse
-
-    init(from decoder: any Decoder) throws {
-        if let name = HeldMembers.nullMember(in: decoder) {
-            throw DecodingError.valueNotFound(
-                Any.self, .init(codingPath: decoder.codingPath, debugDescription: "\(name) is null"),
-            )
-        }
-        response = try Components.Schemas.LookupResponse(from: decoder)
-    }
-}
-
-/// Refuses a single lookup's answer that serves a held member as `null`, before the
-/// generated client reads it; a batch entry is held to the same in ``LookupAnswer``.
-struct HeldMemberMiddleware: ClientMiddleware {
-    private struct Probe: Decodable {
-        let nullMember: String?
-
-        init(from decoder: any Decoder) throws {
-            nullMember = HeldMembers.nullMember(in: decoder)
-        }
-    }
-
+/// Refuses a single lookup's answer that serves a `null` the spec does not allow,
+/// before the generated client reads it; a batch entry is held to the same where
+/// the batch is read.
+struct NullMiddleware: ClientMiddleware {
     func intercept(
         _ request: HTTPRequest,
         body: HTTPBody?,
@@ -310,7 +258,7 @@ struct HeldMemberMiddleware: ClientMiddleware {
         guard let bytes = try? await ArraySlice(collecting: responseBody, upTo: .max) else {
             throw InternetDataError.unreadable("the response", status: status)
         }
-        if let name = (try? JSONDecoder().decode(Probe.self, from: Data(bytes)))?.nullMember {
+        if let answer = try? JSONSerialization.jsonObject(with: Data(bytes)), let name = servedNull(in: answer) {
             throw InternetDataError.unreadable("\(name) of null", status: status)
         }
         return (response, HTTPBody(bytes))

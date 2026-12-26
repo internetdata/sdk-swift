@@ -212,11 +212,8 @@ struct LookupTests {
         }
     }
 
-    // The corpus answers leave most detail objects empty, so every one is served
-    // populated here, each member a value of its own, and read back whole: a member
-    // mapped to its neighbor's field reads back as the neighbor's value.
-    @Test("every member of a whole answer reads back as served")
-    func everyMemberOfAWholeAnswerReadsBack() async throws {
+    // Every detail object populated but Web IP's rows, each member a value of its own.
+    static func wholeAnswer() -> [String: Any] {
         func row(_ n: Int) -> [String: Any] {
             ["provider": "p\(n)", "provider_name": "P\(n)", "confidence": "c\(n)", "last_seen": "2026-01-\(n)"]
         }
@@ -306,6 +303,15 @@ struct LookupTests {
         ]
         body["reverse_ip"] = ["total": 43, "domains": ["rev.example"]]
         body["hosted_domains"] = ["total": 42]
+        return body
+    }
+
+    // The corpus answers leave most detail objects empty, so every one is served
+    // populated here, each member a value of its own, and read back whole: a member
+    // mapped to its neighbor's field reads back as the neighbor's value.
+    @Test("every member of a whole answer reads back as served")
+    func everyMemberOfAWholeAnswerReadsBack() async throws {
+        let body = Self.wholeAnswer()
         let stub = StubTransport(["1.1.1.1": .json(body)])
 
         let result = try await client(stub).lookup("1.1.1.1")
