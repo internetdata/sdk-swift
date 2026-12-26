@@ -116,6 +116,29 @@ struct UnreadableTests {
         #expect(read.sorted() == ["place.latitude", "place.longitude"])
     }
 
+    // The API may add a member, and one this release does not read may hold anything.
+    @Test("a null in a member this release does not know is ignored")
+    func aNullInAnUnknownMemberIsIgnored() async throws {
+        var answer = StubTransport.answer(for: Self.ip)
+        answer["not_yet"] = NSNull()
+        answer["new_list"] = [NSNull()]
+        var location = try #require(answer["location"] as? [String: Any])
+        location["elevation"] = NSNull()
+        answer["location"] = location
+        answer["vpn"] = ["provider": "p", "not_yet": NSNull()] as [String: Any]
+        answer["place"] = ["latitude": NSNull(), "longitude": NSNull(), "altitude": NSNull()]
+        let text = String(decoding: try JSONSerialization.data(withJSONObject: answer), as: UTF8.self)
+        let client = Self.client(Self.serving(text), retries: 0)
+
+        #expect(try await client.lookup(Self.ip).vpn?.provider == "p")
+        #expect(try await client.myIP().ip == Self.ip)
+        let results = try await client.lookupBatch([Self.ip])
+        guard case .success? = results[Self.ip] else {
+            Issue.record("the batch entry was refused")
+            return
+        }
+    }
+
     private static func text(_ value: JSONValue) throws -> String {
         String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
     }

@@ -215,25 +215,39 @@ struct ErrorMiddleware: ClientMiddleware {
     }
 }
 
-/// The first member a lookup's answer serves as `null`, by its path, or nil.
-///
-/// The spec allows a `null` for a place's point alone, while the generated reader
-/// takes one for an optional member as the member left out: a `vpn` or a
-/// `location.city` of `null` read as one your plan does not include. The answer
-/// itself being `null` is the decoder's to refuse.
-func servedNull(in value: Any, at path: String = "") -> String? {
+/// Whether a lookup's answer serves a `null` in a member that allows none. The
+/// generated reader takes one for an optional member as the member left out, so a
+/// `vpn` or a `location.city` of `null` read as one your plan does not include. A
+/// place's point alone may be `null`, and a member this release does not know is
+/// ignored, as the reader ignores it.
+func servesNull(_ answer: Any) -> Bool {
+    var found = false
+    let marked = markingNulls(answer, at: "", &found)
+    guard found, let bytes = try? JSONSerialization.data(withJSONObject: marked) else {
+        return false
+    }
+    return (try? answerDecoder().decode(Components.Schemas.LookupResponse.self, from: bytes)) == nil
+}
+
+// The answer with each `null` replaced by `[[]]`, which no member of it takes, so
+// the reader itself says whether one sat in a member it reads.
+private func markingNulls(_ value: Any, at path: String, _ found: inout Bool) -> Any {
     if value is NSNull {
-        return path.isEmpty || path == "place.latitude" || path == "place.longitude" ? nil : path
+        guard path != "place.latitude", path != "place.longitude" else {
+            return value
+        }
+        found = true
+        return [[Any]()]
     }
     if let members = value as? [String: Any] {
-        return members.lazy.compactMap { name, member in
-            servedNull(in: member, at: path.isEmpty ? name : "\(path).\(name)")
-        }.first
+        return Dictionary(uniqueKeysWithValues: members.map { name, member in
+            (name, markingNulls(member, at: path.isEmpty ? name : "\(path).\(name)", &found))
+        })
     }
     if let items = value as? [Any] {
-        return items.lazy.compactMap { servedNull(in: $0, at: "\(path)[]") }.first
+        return items.map { markingNulls($0, at: "\(path)[]", &found) }
     }
-    return nil
+    return value
 }
 
 /// Refuses a single lookup's answer that serves a `null` the spec does not allow,
@@ -258,8 +272,8 @@ struct NullMiddleware: ClientMiddleware {
         guard let bytes = try? await ArraySlice(collecting: responseBody, upTo: .max) else {
             throw InternetDataError.unreadable("the response", status: status)
         }
-        if let answer = try? JSONSerialization.jsonObject(with: Data(bytes)), let name = servedNull(in: answer) {
-            throw InternetDataError.unreadable("\(name) of null", status: status)
+        if let answer = try? JSONSerialization.jsonObject(with: Data(bytes)), servesNull(answer) {
+            throw InternetDataError.unreadable("the response", status: status)
         }
         return (response, HTTPBody(bytes))
     }

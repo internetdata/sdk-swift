@@ -627,7 +627,7 @@ public struct InternetDataClient: Sendable {
         var answers: [String: BatchResults.Outcome] = [:]
         for ip in chunk {
             if let entry = envelope.results?[ip] {
-                guard let response = entry.value, results[ip].flatMap({ servedNull(in: $0) }) == nil else {
+                guard let response = entry.value, results[ip].map(servesNull) != true else {
                     answers[ip] = .failure(.unreadable("the entry for \(ip)", status: status))
                     continue
                 }
@@ -914,7 +914,7 @@ private struct BatchEnvelope: Decodable {
 
 /// Reads an answer as the generated client does, its dates through the same
 /// transcoder.
-private func answerDecoder() -> JSONDecoder {
+func answerDecoder() -> JSONDecoder {
     let decoder = JSONDecoder()
     let transcoder = RFC3339DateTranscoder()
     decoder.dateDecodingStrategy = .custom { decoder in
