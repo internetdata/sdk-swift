@@ -374,9 +374,12 @@ public struct Pkce: Sendable, Hashable {
     public let method: String
 }
 
-extension Pkce: CustomStringConvertible, CustomDebugStringConvertible {
+extension Pkce: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public var description: String { "Pkce(challenge: \(challenge), method: \(method))" }
     public var debugDescription: String { description }
+    public var customMirror: Mirror {
+        Mirror(self, children: ["challenge": challenge, "method": method], displayStyle: .struct)
+    }
 }
 
 /// The authorization server refused an OAuth request: an answer in the 4xx range

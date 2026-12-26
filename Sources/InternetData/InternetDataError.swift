@@ -198,7 +198,11 @@ extension InternetDataError {
             }
             return wrapping(client.underlyingError)
         }
-        return InternetDataError(kind: .network, message: "\(error)")
+        // A transport may quote the URL it was given, a login in the base URL included.
+        let words = "\(error)".replacingOccurrences(
+            of: #"://[^/?#\s]*@"#, with: "://", options: .regularExpression,
+        )
+        return InternetDataError(kind: .network, message: words)
     }
 }
 
