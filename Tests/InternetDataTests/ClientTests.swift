@@ -680,6 +680,49 @@ struct DownloadRedirectTests {
         #expect(storage.receivedPaths.count == 1)
         #expect(elapsed < .seconds(5), "the promised gigabyte was being read")
     }
+
+    // Foundation parses any run of digits as a port, and one past 65535 ended the
+    // process when the file was asked for.
+    @Test(
+        "a link to a port that does not exist is a retried server error",
+        arguments: ["65536", "99999", "99999999999999999999"],
+    )
+    func aLinkToNoPortIsRefused(port: String) async throws {
+        let api = try await TestOrigin.start { _ in
+            .redirect(to: "http://127.0.0.1:\(port)/vpn_ip_v1.mmdb?signature=abc")
+        }
+        defer { Task { try? await api.stop() } }
+        let client = InternetDataClient(
+            options: .init(apiKey: "key", baseURL: URL(string: "http://127.0.0.1:\(api.port)")!, retries: 1),
+        )
+        let calls: [() async throws -> Void] = [
+            { _ = try await client.database.downloadBytes("vpn_ip_v1", format: .mmdb) },
+            { _ = try await client.database.downloadURL(id: "vpn_ip_v1", format: .mmdb) },
+        ]
+
+        for (index, call) in calls.enumerated() {
+            let failure = await #expect(throws: InternetDataError.self) { try await call() }
+
+            #expect(failure?.kind == .serverError)
+            #expect(failure?.status == 302)
+            #expect(failure?.isRetryable == true)
+            #expect(api.receivedPaths.count == 2 * (index + 1), "each call mints a link twice")
+        }
+    }
+
+    @Test("a link to the last port there is is handed back")
+    func theLastPortIsTaken() async throws {
+        let location = "http://127.0.0.1:65535/vpn_ip_v1.mmdb?signature=abc"
+        let api = try await TestOrigin.start { _ in .redirect(to: location) }
+        defer { Task { try? await api.stop() } }
+        let client = InternetDataClient(
+            options: .init(apiKey: "key", baseURL: URL(string: "http://127.0.0.1:\(api.port)")!),
+        )
+
+        let url = try await client.database.downloadURL(id: "vpn_ip_v1", format: .mmdb)
+
+        #expect(url.absoluteString == location)
+    }
 }
 
 @Suite("Download a named build")

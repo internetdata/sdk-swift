@@ -163,7 +163,8 @@ public struct DatabaseAPI: Sendable {
                 }
                 // The header as served: the generated `found.headers.location` is
                 // percent-decoded, which changes what the link's signature covers.
-                guard let location = served.location, let url = URL(string: location) else {
+                guard let location = served.location, let url = URL(string: location), hasDialablePort(url)
+                else {
                     throw InternetDataError(
                         kind: .serverError,
                         message: "the download redirect carried no usable Location header",
@@ -359,6 +360,17 @@ private func replace(_ destination: URL, with source: URL) throws {
     guard rename(source.path, destination.path) == 0 else {
         throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
+}
+
+// Foundation reads any run of digits as a port, and the transport traps on one
+// past 65535 rather than failing. A port past `Int.max` reads as no port at all.
+private func hasDialablePort(_ url: URL) -> Bool {
+    guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+        components.rangeOfPort != nil
+    else {
+        return true
+    }
+    return components.port.map { $0 <= 65535 } ?? false
 }
 
 // A transport is handed a base URL and a path, so the presigned URL has to come
