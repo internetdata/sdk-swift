@@ -205,7 +205,7 @@ public struct OauthAPI: Sendable {
             }
         }
         let query = params.map { "\($0)=\(percentEncoded($1))" }.joined(separator: "&")
-        guard let url = URL(string: "\(baseURL.absoluteString)/oauth/authorize?\(query)") else {
+        guard let url = URL(string: "\(withoutLogin(baseURL))/oauth/authorize?\(query)") else {
             throw InternetDataError(kind: .badRequest, message: "the base URL cannot carry an authorization URL")
         }
         return url
@@ -351,6 +351,14 @@ public struct OauthAPI: Sendable {
             return (status, [])
         }
         return (status, try await ArraySlice(collecting: responseBody ?? HTTPBody(), upTo: Self.maxBodyBytes))
+    }
+}
+
+extension OauthAPI: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String { "OauthAPI(baseURL: \(withoutLogin(baseURL)))" }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror {
+        Mirror(self, children: ["baseURL": withoutLogin(baseURL)], displayStyle: .struct)
     }
 }
 

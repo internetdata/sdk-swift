@@ -320,6 +320,14 @@ public struct DatabaseAPI: Sendable {
     }
 }
 
+extension DatabaseAPI: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String { "DatabaseAPI(retries: \(retries), timeout: \(timeout))" }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror {
+        Mirror(self, children: ["retries": retries, "timeout": timeout], displayStyle: .struct)
+    }
+}
+
 // `rename` puts the new file over the old one in one step, so the name always has
 // a file and a move that fails leaves the old one as it was. `FileManager`'s
 // `moveItem` won't overwrite, and removing the old file first leaves a moment
