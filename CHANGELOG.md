@@ -2,6 +2,23 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.5.0 - 2026-12-26
+
+### Features
+
+- Spec 2026.12.25: a place carries its region and what its point is of ([`066e556`](https://github.com/internetdata/sdk-swift/commit/066e556562764b70cf614a27872cbc4299742768))
+
+### Fixes
+
+- lookup's refusal of text that is no address no longer repeats it ([`46cc6dc`](https://github.com/internetdata/sdk-swift/commit/46cc6dcccd3361871ed462869aa9bd1a361da779))
+- lookup sends no IPv4 address written with a leading zero ([`ee53032`](https://github.com/internetdata/sdk-swift/commit/ee530323d25f42a46db615d20e381a4a75271866))
+- Refuse an answer that serves a null where the API allows none ([`677d20e`](https://github.com/internetdata/sdk-swift/commit/677d20ef40f9ffa9c8852fd1c81ee5fc5cc6fe18))
+- Printing or dumping the client shows no API key and no login from the base URL ([`6a08a93`](https://github.com/internetdata/sdk-swift/commit/6a08a93d2ab048529187eb484b90f3802fba5100))
+- No error repeats a login from the base URL, and no dump shows a PKCE verifier ([`b7d4483`](https://github.com/internetdata/sdk-swift/commit/b7d44838ef05c730efa0aa2a518a9a0fb92c58f2))
+- Download: a failed transfer is an InternetDataError that holds no part of the link ([`62cdbcc`](https://github.com/internetdata/sdk-swift/commit/62cdbcc429e5b39c592921a17e3ca7e020528e79))
+- Download: a redirect that is not a 302 keeps the signed link out of the error ([`0f4797e`](https://github.com/internetdata/sdk-swift/commit/0f4797eefd714e268a22808f933f18d342c9fa80))
+- Download: a link to a port past 65535 is a server error, not a crash ([`1e99e48`](https://github.com/internetdata/sdk-swift/commit/1e99e48b4c369cdb7bd5cdb40e546d7ebe1e02ba))
+
 ## 4.4.4 - 2026-12-25
 
 ### Fixes

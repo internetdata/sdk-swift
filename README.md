@@ -13,7 +13,7 @@ Add the package to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/internetdata/sdk-swift.git", from: "4.4.4"),
+    .package(url: "https://github.com/internetdata/sdk-swift.git", from: "4.5.0"),
 ]
 ```
 
