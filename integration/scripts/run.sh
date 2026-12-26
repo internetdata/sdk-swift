@@ -25,7 +25,11 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-PACKAGE_URL="https://github.com/internetdata/sdk-swift.git"
+# The source the tags are read from and the package is resolved from. Another
+# one, such as a local repository holding a rehearsed tag, is held to its own
+# tags exactly as the real one is.
+PACKAGE_URL="${INTERNETDATA_SDK_URL:-https://github.com/internetdata/sdk-swift.git}"
+export INTERNETDATA_SDK_URL="$PACKAGE_URL"
 # Mirrors the range in Package.swift. Both are read by hand rather than parsed:
 # a manifest is Swift, and the gate has to run before anything is built.
 RANGE_LOW="4.4.0"
@@ -61,17 +65,26 @@ function main() {
 
     swift_run package resolve
     if [ -z "$LOCAL_PATH" ] ; then
-        assert_resolved_from_git "$versions"
+        assert_resolved_from_source "$versions"
     fi
     swift_run test
 }
 
 # `git ls-remote` reads the same tags SwiftPM resolves from, so the range is
 # evaluated against exactly what a consumer would get. A repo with no matching
-# tag and a repo with no tags at all mean the same thing here.
+# tag, one with no tags at all and one GitHub doesn't hold mean the same thing
+# here. A query that failed means none of them, so it fails the run.
 function published_versions() {
     local refs tag
-    refs="$(git ls-remote --tags --refs "$PACKAGE_URL" 2>/dev/null || true)"
+    if ! refs="$(GIT_TERMINAL_PROMPT=0 LC_ALL=C git ls-remote --tags --refs "$PACKAGE_URL" 2>&1)" ; then
+        # GitHub answers for a repository it doesn't hold by asking who you are,
+        # or, when told, with "not found".
+        if grep -qE "could not read Username for 'https://github\.com'|repository '.*' not found" <<< "$refs" ; then
+            return 0
+        fi
+        echo "FAILED: could not read the tags of ${PACKAGE_URL}: ${refs}" >&2
+        exit 1
+    fi
     # Not a pipeline: a `while` whose last iteration skips a tag exits non-zero,
     # which `set -e` would read as the lookup itself having failed.
     while read -r tag ; do
@@ -107,20 +120,20 @@ function assert_range_admits_latest() {
     fi
 }
 
-# The suite is worthless if SwiftPM built a local checkout instead, and that
-# failure is silent: every test passes, against the wrong code. A path
-# dependency is never pinned, so an entry naming the remote at a published
-# version is the proof that the resolver went to the network, and the pin's
-# commit has to be the one the remote tags as that version: Package.resolved
-# records a mirror in SwiftPM's configuration under the original URL, with
-# whatever commit the mirror tagged.
-function assert_resolved_from_git() {
+# The suite is worthless if SwiftPM built anything but the release, and that
+# failure is silent: every test passes, against the wrong code. A path dependency
+# is never pinned, so a pin naming the source at a published version is the proof
+# that the resolver went to it, and the pin's commit has to be the one the source
+# tags as that version: Package.resolved records a mirror in SwiftPM's
+# configuration under the original URL, with whatever commit the mirror tagged.
+function assert_resolved_from_source() {
     local versions="$1" pin resolved revision tagged
     # Whitespace-stripped and matched as one string rather than parsed: the
     # official Swift image carries no python, jq or any other JSON reader, and
-    # SwiftPM writes the pins with its keys in a fixed order.
+    # SwiftPM writes the pins with its keys in a fixed order. It records a
+    # `file://` source as its path.
     pin="$(tr -d ' \n' < Package.resolved \
-        | grep -o "\"location\":\"${PACKAGE_URL}\",\"state\":{[^}]*}" || true)"
+        | grep -o "\"location\":\"${PACKAGE_URL#file://}\",\"state\":{[^}]*}" || true)"
     resolved="$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' <<< "$pin")"
     revision="$(sed -n 's/.*"revision":"\([^"]*\)".*/\1/p' <<< "$pin")"
     if [ -z "$resolved" ] ; then
@@ -167,11 +180,17 @@ function swift_run() {
         return 0
     fi
     # The scratch path stays inside the container and goes with it, so a run
-    # leaves no build behind in the checkout or on disk.
+    # leaves no build behind in the checkout or on disk. Every variable goes by
+    # name, so no value reaches a command line.
     local args=(
         --rm -v "$PWD:/pkg" -w /pkg
-        -e "$SECRET"
+        -e "$SECRET" -e INTERNETDATA_SDK_URL
     )
+    # A source on this machine is mounted where its URL says it is.
+    local source="${PACKAGE_URL#file://}"
+    if [ -d "$source" ] ; then
+        args+=(-v "${source}:${source}:ro")
+    fi
     if [ -n "$LOCAL_PATH" ] ; then
         args+=(-v "$(cd "$LOCAL_PATH" && pwd):/sdk-swift" -e INTERNETDATA_SDK_LOCAL_PATH=/sdk-swift)
     fi

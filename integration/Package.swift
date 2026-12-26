@@ -17,11 +17,17 @@ import PackageDescription
 // entry, and `scripts/run.sh` refuses to call a run without one an integration
 // pass. The directory has to be named `sdk-swift`, because SwiftPM takes a local
 // package's identity from its directory name and the product below names it.
+//
+// INTERNETDATA_SDK_URL names another git source to resolve the tags from, such as
+// a local repository holding a rehearsed one, and `scripts/run.sh` holds the run
+// to whatever that source tags. The published URL and the range share a line, which
+// is where a release check reads the range.
+let environment = ProcessInfo.processInfo.environment
 let sdk: Package.Dependency =
-    if let local = ProcessInfo.processInfo.environment["INTERNETDATA_SDK_LOCAL_PATH"] {
+    if let local = environment["INTERNETDATA_SDK_LOCAL_PATH"] {
         .package(path: local)
     } else {
-        .package(url: "https://github.com/internetdata/sdk-swift.git", "4.4.0"..<"5.0.0")
+        .package(url: environment["INTERNETDATA_SDK_URL"] ?? "https://github.com/internetdata/sdk-swift.git", "4.4.0"..<"5.0.0")
     }
 
 let package = Package(
