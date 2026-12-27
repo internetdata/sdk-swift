@@ -124,7 +124,7 @@ print(domain.isRegistered)       // true
 print(domain.dns?.mx.first?.host) // on a paid plan
 ```
 
-A paid plan adds more, each on a plan that includes it: an AS's Whois record, the prefixes it announces, its rank, Tier 1 flag, upstreams, peers and downstreams, and the domains it hosts (`reverseAsn`), and a domain's DNS records, the network announcing each of its addresses, the other domains on its first IPv4 address (`reverseIp`), the domains naming it their nameserver (`reverseNs`) or mail server (`reverseMx`), its `company`, its organization's IP ranges, whether it's a disposable email domain, what its home page says and links to, and the domains whose home page redirects or links to it. Neither is cached or batched, and `lookup` takes an address alone: it refuses an AS or a domain as `badRequest` before sending anything. Since 4.1.0 `hostedDomains` on an address or an AS and `cohostedDomains` on a domain are deprecated: they still read as before, equal to `reverseIp` or `reverseAsn`, and go in the next major version.
+A paid plan adds more, each on a plan that includes it: an AS's Whois record, the prefixes it announces, its rank, Tier 1 flag, upstreams, peers and downstreams, and the domains it hosts (`reverseAsn`), and a domain's DNS records, the network announcing each of its addresses, the other domains on its first IPv4 address (`reverseIp`), the domains naming it their nameserver (`reverseNs`) or mail server (`reverseMx`), its `company`, its organization's IP ranges, whether it's a disposable email domain, what its home page says and links to, and the domains whose home page redirects or links to it. Neither is cached or batched, and `lookup` takes an address alone: it refuses an AS or a domain as `badRequest` before sending anything.
 
 ### Your plan and usage
 
@@ -396,14 +396,13 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-A free key's answers are the basics, which leave out `isVpn`, the proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver, BitTorrent and place flags and the detail behind them, the company and the abuse contact, the Whois records and the paid members inside `location` and `asn`, such as `location.city` and `asn.type`; every answer carries `capReached`, which is always false and stays for the clients that read it ([above](#when-your-quota-is-spent)). Every member an answer can leave out is `Optional`, where `nil` means "not in this answer" rather than "checked, and no". Since 4.0.0 that includes the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, `asn.type`, `company` and `abuse`, which read `false`, `""` and an empty object through 3.5.0. One the answer carries reads as served, and a `null` where the API allows none is still an answer the call cannot read.
+A free key's answers are the basics, which leave out `isVpn`, the proxy, hosting, CDN, bot, carrier, satellite, SSH, SMTP, web, DNS resolver, BitTorrent and place flags and the detail behind them, the company and the abuse contact, the Whois records and the paid members inside `location` and `asn`, such as `location.city` and `asn.type`. Every member an answer can leave out is `Optional`, where `nil` means "not in this answer" rather than "checked, and no". Since 4.0.0 that includes the eight flags `isBot`, `isCarrier`, `isSatellite`, `isSsh`, `isSmtp`, `isWeb`, `isDnsResolver` and `isBittorrent`, `asn.type`, `company` and `abuse`, which read `false`, `""` and an empty object through 3.5.0. One the answer carries reads as served, and a `null` where the API allows none is still an answer the call cannot read.
 
 ```swift
 result.isHosting ?? false   // when you only want the flag
 result.isHosting == nil     // in the basics: not in this answer
 result.location.city == nil // the same, inside a shared object
 result.company == nil       // no company in the answer, as in the basics
-result.capReached == false  // on every answer; a true one throws
 ```
 
 ### A value the API adds
