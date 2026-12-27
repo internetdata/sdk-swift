@@ -15,7 +15,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-IMAGE="${SWIFT_IMAGE:-swift:6.3}"
+IMAGE="${SWIFT_IMAGE:-swift:6.4}"
 COMMAND="${SWIFT_COMMAND:-test}"
 
 SLUG="$(echo "$IMAGE" | tr ':/.' '---')"

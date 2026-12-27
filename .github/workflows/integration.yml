@@ -16,7 +16,7 @@ on:
 jobs:
   staging:
     runs-on: ubuntu-latest
-    container: swift:6.3
+    container: swift:6.4
     steps:
       - uses: actions/checkout@v7
       # One entry point, used identically by a human and by this job: it skips

@@ -16,16 +16,17 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # The floor Package.swift declares, and the current release. The floor
-        # is not decorative: swift-openapi-generator's own tools version is 6.1,
-        # so nothing older can resolve this package at all.
-        swift: ['6.1', '6.3']
+        # The floor Package.swift declares, the release before the current one
+        # and the current one. The floor is not decorative: the tools version of
+        # swift-openapi-generator is 6.1, so nothing older can resolve this
+        # package at all.
+        swift: ['6.1', '6.3', '6.4']
         dependencies: [locked]
         # Package.resolved stays on versions 6.1 can build, which leaves out
         # swift-crypto 5: it needs 6.2, and 6.1 refuses a lock that names it.
         # This leg resolves what a new app on a current Swift gets.
         include:
-          - swift: '6.3'
+          - swift: '6.4'
             dependencies: newest
     container: swift:${{ matrix.swift }}
     steps:
