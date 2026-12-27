@@ -627,7 +627,7 @@ public struct InternetDataClient: Sendable {
         var answers: [String: BatchResults.Outcome] = [:]
         for ip in chunk {
             if let entry = envelope.results?[ip] {
-                guard let response = entry.value, results[ip].map(servesNull) != true else {
+                guard let response = entry.value, results[ip].map({ servesNull($0) }) != true else {
                     answers[ip] = .failure(.unreadable("the entry for \(ip)", status: status))
                     continue
                 }

@@ -215,18 +215,20 @@ struct ErrorMiddleware: ClientMiddleware {
     }
 }
 
-/// Whether a lookup's answer serves a `null` in a member that allows none. The
-/// generated reader takes one for an optional member as the member left out, so a
-/// `vpn` or a `location.city` of `null` read as one your plan does not include. A
-/// place's point alone may be `null`, and a member this release does not know is
-/// ignored, as the reader ignores it.
-func servesNull(_ answer: Any) -> Bool {
+/// Whether an answer read as `schema`, a lookup's unless said otherwise, serves a
+/// `null` in a member that allows none. The generated reader takes one for an
+/// optional member as the member left out, so a `vpn` or a `location.city` of `null`
+/// read as one your plan does not include. A place's point alone may be `null`, and
+/// a member this release does not know is ignored, as the reader ignores it.
+func servesNull(
+    _ answer: Any, as schema: any Decodable.Type = Components.Schemas.LookupResponse.self,
+) -> Bool {
     var found = false
     let marked = markingNulls(answer, at: "", &found)
     guard found, let bytes = try? JSONSerialization.data(withJSONObject: marked) else {
         return false
     }
-    return (try? answerDecoder().decode(Components.Schemas.LookupResponse.self, from: bytes)) == nil
+    return (try? answerDecoder().decode(schema, from: bytes)) == nil
 }
 
 // The answer with each `null` replaced by `[[]]`, which no member of it takes, so
@@ -250,9 +252,9 @@ private func markingNulls(_ value: Any, at path: String, _ found: inout Bool) ->
     return value
 }
 
-/// Refuses a single lookup's answer that serves a `null` the spec does not allow,
-/// before the generated client reads it; a batch entry is held to the same where
-/// the batch is read.
+/// Refuses the answer about one address, AS or domain that serves a `null` the spec
+/// does not allow, before the generated client reads it; a batch entry is held to the
+/// same where the batch is read.
 struct NullMiddleware: ClientMiddleware {
     func intercept(
         _ request: HTTPRequest,
@@ -263,8 +265,7 @@ struct NullMiddleware: ClientMiddleware {
     ) async throws -> (HTTPResponse, HTTPBody?) {
         let (response, responseBody) = try await next(request, body, baseURL)
         let status = Int(response.status.code)
-        guard operationID == "lookupIp" || operationID == "lookupMyIp", (200..<300).contains(status),
-            let responseBody
+        guard let schema = Self.schema(of: operationID), (200..<300).contains(status), let responseBody
         else {
             return (response, responseBody)
         }
@@ -272,10 +273,19 @@ struct NullMiddleware: ClientMiddleware {
         guard let bytes = try? await ArraySlice(collecting: responseBody, upTo: .max) else {
             throw InternetDataError.unreadable("the response", status: status)
         }
-        if let answer = try? JSONSerialization.jsonObject(with: Data(bytes)), servesNull(answer) {
+        if let answer = try? JSONSerialization.jsonObject(with: Data(bytes)), servesNull(answer, as: schema) {
             throw InternetDataError.unreadable("the response", status: status)
         }
         return (response, HTTPBody(bytes))
+    }
+
+    private static func schema(of operationID: String) -> (any Decodable.Type)? {
+        switch operationID {
+        case "lookupIp", "lookupMyIp": Components.Schemas.LookupResponse.self
+        case "lookupAsn": Components.Schemas.AsnLookupResponse.self
+        case "lookupDomain": Components.Schemas.DomainLookupResponse.self
+        default: nil
+        }
     }
 }
 

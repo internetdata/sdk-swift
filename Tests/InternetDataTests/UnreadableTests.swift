@@ -116,6 +116,39 @@ struct UnreadableTests {
         #expect(read.sorted() == ["place.latitude", "place.longitude"])
     }
 
+    // The AS and domain answers allow a null nowhere, so every member of every shared
+    // one is served as null, one at a time.
+    @Test("a null anywhere in an AS or a domain answer is refused as a retried server error")
+    func aNullInAnASOrADomainAnswerIsRefused() async throws {
+        let cases = Corpus.shared.lookup.filter { ["lookupAsn", "lookupDomain"].contains($0.call) }
+        var read: [String] = []
+        var refused = 0
+        for item in cases {
+            let (path, call) = try #require(ConformanceTests.route(item), "\(item.name)")
+            for member in Self.paths(item.body, at: "") {
+                let body = item.body.setting(member, to: .null).encoded
+                let stub = StubTransport([path: .init(body: body)])
+                do {
+                    _ = try await call(Self.client(stub, retries: 0))
+                    read.append("\(item.name): \(member)")
+                } catch let error as InternetDataError {
+                    #expect(
+                        error.kind == .serverError && error.isRetryable && error.status == 200,
+                        "\(item.name) \(member): \(error)",
+                    )
+                    refused += 1
+                }
+            }
+            let first = try #require(Self.paths(item.body, at: "").first)
+            let stub = StubTransport([path: .init(body: item.body.setting(first, to: .null).encoded)])
+            await #expect(throws: InternetDataError.self) { _ = try await call(Self.client(stub, retries: 1)) }
+            await #expect(stub.callCount == 2, "\(item.name) is asked again")
+        }
+
+        #expect(read == [])
+        #expect(refused > 300, "the answers hold too little to show anything: \(refused)")
+    }
+
     // The API may add a member, and one this release does not read may hold anything.
     @Test("a null in a member this release does not know is ignored")
     func aNullInAnUnknownMemberIsIgnored() async throws {
@@ -137,17 +170,22 @@ struct UnreadableTests {
             Issue.record("the batch entry was refused")
             return
         }
+        for item in Corpus.shared.lookup where ["asn-free-answer", "domain-free-answer"].contains(item.name) {
+            let (path, call) = try #require(ConformanceTests.route(item))
+            let stub = StubTransport([path: .init(body: item.body.setting("not_yet", to: .null).encoded)])
+            _ = try await call(Self.client(stub, retries: 0))
+        }
     }
 
     private static func text(_ value: JSONValue) throws -> String {
         String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
     }
 
-    // Every member's dotted path, and every list's first item's.
+    // Every member's dotted path, and every list item's.
     private static func paths(_ value: JSONValue, at path: String) -> [String] {
         let children: [(String, JSONValue)] = switch value {
         case .object(let members): members.map { ($0.key, $0.value) }
-        case .array(let items): items.prefix(1).map { ("0", $0) }
+        case .array(let items): items.enumerated().map { (String($0.offset), $0.element) }
         default: []
         }
         return children.flatMap { name, child in
