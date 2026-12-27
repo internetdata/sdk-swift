@@ -76,13 +76,19 @@ function main() {
 # here. A query that failed means none of them, so it fails the run.
 function published_versions() {
     local refs tag
-    if ! refs="$(GIT_TERMINAL_PROMPT=0 LC_ALL=C git ls-remote --tags --refs "$PACKAGE_URL" 2>&1)" ; then
+    if ! refs="$(GIT_TERMINAL_PROMPT=0 LC_ALL=C git ls-remote "$PACKAGE_URL" 2>&1)" ; then
         # GitHub answers for a repository it doesn't hold by asking who you are,
         # or, when told, with "not found".
         if grep -qE "could not read Username for 'https://github\.com'|repository '.*' not found" <<< "$refs" ; then
             return 0
         fi
         echo "FAILED: could not read the tags of ${PACKAGE_URL}: ${refs}" >&2
+        exit 1
+    fi
+    # git reads a page with no newline that answers 200, a block page's say, as a
+    # repository with no refs, where a real one lists at least its HEAD.
+    if ! grep -qE '^[0-9a-f]{40}' <<< "$refs" ; then
+        echo "FAILED: ${PACKAGE_URL} listed no ref at all, so what it publishes is unknown" >&2
         exit 1
     fi
     # Not a pipeline: a `while` whose last iteration skips a tag exits non-zero,
