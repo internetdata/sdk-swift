@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.5.1 - 2026-12-27
+
+### Fixes
+
+- Refuse a null in an AS or a domain answer, as in a lookup's ([`e2a298c`](https://github.com/internetdata/sdk-swift/commit/e2a298c496e9dbb0fe306ce49d7ebc3e65bc8fa3))
+- Printing or dumping a token or a device sign-in shows no secret ([`1bbadbb`](https://github.com/internetdata/sdk-swift/commit/1bbadbb78d30f2c7c7be1e3e7b454dd69cb6be52))
+
 ## 4.5.0 - 2026-12-26
 
 ### Features
