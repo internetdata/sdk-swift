@@ -523,7 +523,8 @@ public struct OauthMetadata: Sendable, Hashable, Codable {
 /// A started device sign-in.
 ///
 /// `Codable`, so a program can keep one across a restart and still hand it to
-/// ``OauthAPI/pollDeviceToken(_:clientID:timeout:)``.
+/// ``OauthAPI/pollDeviceToken(_:clientID:timeout:)``. Its description leaves the
+/// codes out, so print ``userCode`` itself for the person to read.
 public struct DeviceAuthorization: Sendable, Hashable, Codable {
     /// The code to poll with. Never show it.
     public let deviceCode: String
@@ -559,7 +560,28 @@ public struct DeviceAuthorization: Sendable, Hashable, Codable {
     }
 }
 
-/// The tokens a sign-in or a refresh answers.
+extension DeviceAuthorization: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String {
+        "DeviceAuthorization(deviceCode: hidden, userCode: hidden, verificationURI: \(verificationURI), "
+            + "verificationURIComplete: \(hidden(verificationURIComplete)), expiresIn: \(expiresIn), "
+            + "interval: \(interval))"
+    }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror {
+        Mirror(
+            self,
+            children: [
+                "deviceCode": "hidden", "userCode": "hidden", "verificationURI": verificationURI,
+                "verificationURIComplete": hidden(verificationURIComplete), "expiresIn": expiresIn,
+                "interval": interval,
+            ],
+            displayStyle: .struct,
+        )
+    }
+}
+
+/// The tokens a sign-in or a refresh answers. Its description says which are set
+/// and shows none of them.
 public struct TokenResponse: Sendable, Hashable, Codable {
     public let accessToken: String
     /// Always `Bearer`.
@@ -587,6 +609,31 @@ public struct TokenResponse: Sendable, Hashable, Codable {
         case apikeyID = "mslm:apikey_id"
         case apikey = "mslm:apikey"
     }
+}
+
+extension TokenResponse: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String {
+        "TokenResponse(accessToken: hidden, tokenType: \(tokenType), expiresIn: \(expiresIn), "
+            + "refreshToken: \(hidden(refreshToken)), scope: \(scope ?? "nil"), "
+            + "apikeyID: \(apikeyID ?? "nil"), apikey: \(hidden(apikey)))"
+    }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror {
+        Mirror(
+            self,
+            children: [
+                "accessToken": "hidden", "tokenType": tokenType, "expiresIn": expiresIn,
+                "refreshToken": hidden(refreshToken), "scope": scope as Any, "apikeyID": apikeyID as Any,
+                "apikey": hidden(apikey),
+            ],
+            displayStyle: .struct,
+        )
+    }
+}
+
+// What a description says of a secret: whether there is one.
+private func hidden(_ secret: String?) -> String {
+    secret == nil ? "nil" : "hidden"
 }
 
 // Only RFC 3986's unreserved characters stay literal, so a `+` in a token travels

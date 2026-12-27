@@ -84,6 +84,44 @@ struct SecretTests {
         #expect(Self.printed(pkce).contains(pkce.challenge))
     }
 
+    @Test("printing or dumping the tokens or a device sign-in shows which are set, and none of them")
+    func printingASignInShowsNoSecret() {
+        let token = TokenResponse(
+            accessToken: "at-9f31c2", tokenType: "Bearer", expiresIn: 3600, refreshToken: "rt-81c0aa",
+            scope: "lookup", apikeyID: "key-7", apikey: "sk-55d1e0",
+        )
+        let device = DeviceAuthorization(
+            deviceCode: "dc-a17b90", userCode: "WDJB-MJHT", verificationURI: "https://example.com/device",
+            verificationURIComplete: "https://example.com/device?code=WDJB-MJHT", expiresIn: 600, interval: 5,
+        )
+        let cases: [(String, Any, [String], String)] = [
+            ("tokens", token, ["at-9f31c2", "rt-81c0aa", "sk-55d1e0"], "refreshToken: hidden"),
+            ("a list of tokens", [token], ["at-9f31c2", "rt-81c0aa", "sk-55d1e0"], "key-7"),
+            ("device", device, ["dc-a17b90", "WDJB-MJHT"], "https://example.com/device"),
+            ("an optional device", Optional(device) as Any, ["dc-a17b90", "WDJB-MJHT"], "interval: 5"),
+        ]
+
+        for (name, value, secrets, shown) in cases {
+            let text = Self.printed(value) + "\n\(value)"
+            for secret in secrets {
+                #expect(!text.contains(secret), "\(name) shows \(secret)")
+            }
+            #expect(text.contains(shown), "\(name): \(text)")
+        }
+    }
+
+    @Test("a sign-in that answered no refresh token and no key says so")
+    func anUnsetSecretReadsAsNil() {
+        let token = TokenResponse(
+            accessToken: "at-9f31c2", tokenType: "Bearer", expiresIn: 3600, refreshToken: nil,
+            scope: nil, apikeyID: nil, apikey: nil,
+        )
+
+        #expect("\(token)".contains("accessToken: hidden"))
+        #expect("\(token)".contains("refreshToken: nil"))
+        #expect("\(token)".contains("apikey: nil"))
+    }
+
     @Test("calls on a base URL with a login still go out, and no error repeats it")
     func aLoginNeverReachesAnError() async throws {
         let answer = StubTransport.answerJSON(for: "9.9.9.9")
