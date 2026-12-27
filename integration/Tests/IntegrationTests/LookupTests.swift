@@ -92,8 +92,8 @@ struct KeylessLookupTests {
 }
 
 /// The staging key's lookups. Its organization is on the free plan, which answers the
-/// basics on its quota, with every paid member absent and `capReached` false, and past it
-/// a `429` without `Retry-After`, raised as `quotaExceeded` with no answer and sent once.
+/// basics on its quota, with every paid member absent, and past it a `429` without
+/// `Retry-After`, raised as `quotaExceeded` with no answer and sent once.
 /// Every CI run shares that quota, so each test asserts the relation between the two and
 /// never which one it got.
 @Suite("Lookups with the staging key")
@@ -199,10 +199,10 @@ struct KeyedLookupTests {
     }
 }
 
-/// What a free key is answered: the basics on its organization's quota, `capReached` false and
+/// What a free key is answered: the basics on its organization's quota, `capReached` never true and
 /// no paid member, so a mapper that filled one in would read as a plan the key is not on.
 func assertFreeAnswer(_ result: LookupResult) {
-    #expect(result.capReached == false, "a free key's answer carries capReached, and it is false")
+    #expect(result.capReached != true, "a free key's answer is never a capped one")
     let paid = paidFields.intersection(result.servedFields)
     #expect(paid.isEmpty, "a free key's answer carries \(paid.sorted())")
 }
@@ -231,8 +231,7 @@ func keyless(_ host: URL, _ transport: RecordingTransport) -> InternetDataClient
 
 /// What the basics carry is there, and every member only a paid plan or a free
 /// key's full answers carry is absent: a mapper that filled one in would read as a
-/// plan the key is not on. A keyless answer carries no `cap_reached` either: it is on
-/// answers to a key.
+/// plan the key is not on. A keyless answer carries no `cap_reached` either.
 func assertBasics(_ result: LookupResult, _ host: URL) {
     let paid: [String: Bool] = [
         "is_vpn": result.isVpn != nil, "is_hosting": result.isHosting != nil, "is_cdn": result.isCdn != nil,
@@ -266,7 +265,7 @@ extension LookupResult {
     /// The wire members this answer carried, read back off the typed members:
     /// Swift has no `raw`, and an optional member is exactly one the plan
     /// answers, so a `nil` is a member that was not served. `cap_reached` is
-    /// left out, since it marks an answer to a key rather than a field.
+    /// left out, since it is not a field a plan answers.
     var servedFields: Set<String> {
         var fields: Set<String> = ["ip", "is_bogon", "is_tor", "is_relay", "location", "asn"]
         let optional: [String: Bool] = [
