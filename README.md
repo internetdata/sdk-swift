@@ -55,7 +55,7 @@ print(result.vpn?.providerName)   // Optional("Mullvad"), on a paid plan that in
 print(result.location.city)       // Optional("Vienna"), on a paid plan
 ```
 
-`isIspproxy` and `ispproxy` are on a paid plan that includes them too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider`, the `firstSeen` and `lastSeen` days and a `confidence` of `high`, `medium` or `low`.
+`isIspproxy` and `ispproxy` are on a paid plan that includes them too: an ISP proxy, a proxy server in a datacenter on address space an internet service provider registers or announces, so you can treat it apart from a datacenter proxy. `ispproxy` names the `provider`, the `firstSeen` and `lastSeen` days and a `confidence` of `high`, `medium` or `low`. `resproxy` and `mobproxy` also say how the address matched, in `match`: `address`, this address itself, or `block`, another address in its IPv6 /64.
 
 `isPlace` is on a paid plan, and `place` on a paid plan that includes it: the address's range serves a place, such as an airport, a hotel or a campus. `place` names its `category`, `name`, `brand`, `city`, `region`, `country`, `iata` and `confidence`, and its point in `latitude` and `longitude`, each a `Double?` that is `nil` for a place that moves or where your plan does not include it, never 0. `coordPrecision` says what that point is: `place`, the place itself; `address`, its street address; `postal_code` or `city`, the center of either; empty for a place that moves.
 

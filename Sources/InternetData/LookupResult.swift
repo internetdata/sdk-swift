@@ -152,27 +152,32 @@ public struct ClassDetail: Sendable, Hashable {
     }
 }
 
-/// The detail shape of the residential, datacenter and mobile proxy databases,
-/// over a rolling 90 day window.
+/// The detail shape of the residential, datacenter and mobile proxy databases: a proxy
+/// pool's sightings of the address over 90 days or, where ``match`` is `block`, of its
+/// IPv6 /64 over 7.
 public struct ProxyDetail: Sendable, Hashable {
     /// The proxy pool's ID in its catalog, empty where unattributed.
     public let provider: String?
     /// The name the catalog gives it.
     public let providerName: String?
-    /// The first day of the window the address was seen as an exit.
+    /// The first day of the window the address, or on a `block` match its /64, was seen as an exit.
     public let firstSeen: String?
     /// The last day it was.
     public let lastSeen: String?
     /// How many times it was seen in the window.
     public let hits: Int?
-    /// On what share of the window's days, in percent.
+    /// The highest share of the window's days, in percent, on which any one proxy pool saw it.
     public let hitsDaysPct: Int?
     /// How many pools it was seen in.
     public let providersNum: Int?
+    /// How the address matched: `address` (this address itself) or `block` (another address in its
+    /// IPv6 /64). On the residential and mobile proxy details only. A value the API adds after this
+    /// release reads as served.
+    public let match: String?
 
     public var isEmpty: Bool {
         provider == nil && providerName == nil && firstSeen == nil && lastSeen == nil
-            && hits == nil && hitsDaysPct == nil && providersNum == nil
+            && hits == nil && hitsDaysPct == nil && providersNum == nil && match == nil
     }
 }
 
@@ -685,7 +690,7 @@ extension LookupResult {
             HostedDomains(total: $0.value1.total, domains: $0.value1.domains)
         }
         self.userAgent = try body.userAgent.map { try UserAgentVerdict($0.value1) }
-        self.capReached = body.capReached
+        self.capReached = servedCapReached(of: body)
     }
 }
 
@@ -701,19 +706,44 @@ extension ClassDetail {
 }
 
 extension ProxyDetail {
-    init(_ wire: Components.Schemas.ProxyDetail, _ member: String) throws {
+    init(_ wire: WireProxyDetail, _ member: String) throws {
         self.init(
             provider: wire.provider, providerName: wire.providerName,
             firstSeen: try seenDay(wire.firstSeen, "\(member).first_seen"),
             lastSeen: try seenDay(wire.lastSeen, "\(member).last_seen"), hits: wire.hits, hitsDaysPct: wire.hitsDaysPct,
-            providersNum: wire.providersNum,
+            providersNum: wire.providersNum, match: wire.match,
         )
     }
 
     static let empty = ProxyDetail(
         provider: nil, providerName: nil, firstSeen: nil, lastSeen: nil, hits: nil, hitsDaysPct: nil,
-        providersNum: nil,
+        providersNum: nil, match: nil,
     )
+}
+
+/// The spec's `ProxyDetail`, read in place of the generated type (the config's
+/// `typeOverrides`), whose closed `match` would fail the whole call on a value the
+/// API adds. No member is required, as the spec lists them.
+struct WireProxyDetail: Codable, Hashable, Sendable {
+    var match: String?
+    var provider: String?
+    var providerName: String?
+    var firstSeen: String?
+    var lastSeen: String?
+    var hits: Int?
+    var hitsDaysPct: Int?
+    var providersNum: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case match
+        case provider
+        case providerName = "provider_name"
+        case firstSeen = "first_seen"
+        case lastSeen = "last_seen"
+        case hits
+        case hitsDaysPct = "hits_days_pct"
+        case providersNum = "providers_num"
+    }
 }
 
 extension PlaceDetail {

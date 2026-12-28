@@ -179,6 +179,10 @@ struct LookupTests {
         var location = latitudeString["location"] as? [String: Any] ?? [:]
         location["latitude"] = "48.2"
         latitudeString["location"] = location
+        var matchNumber = StubTransport.answer(for: "1.1.1.1")
+        matchNumber["resproxy"] = ["match": 1]
+        var matchNull = StubTransport.answer(for: "1.1.1.1")
+        matchNull["mobproxy"] = ["match": NSNull()]
         var confidenceNumber = StubTransport.answer(for: "1.1.1.1")
         confidenceNumber["ispproxy"] = ["confidence": 1]
         var providerNumber = StubTransport.answer(for: "1.1.1.1")
@@ -197,6 +201,7 @@ struct LookupTests {
             ("tor of null", nullTor), ("web of [null]", webOfNull), ("ssh of []", detailOfList),
             ("dcproxy.hits of \"3\"", hitsString), ("location.latitude of \"48.2\"", latitudeString),
             ("ispproxy.confidence of 1", confidenceNumber), ("ispproxy.provider of 7", providerNumber),
+            ("resproxy.match of 1", matchNumber), ("mobproxy.match of null", matchNull),
             ("place.latitude of \"x\"", placeLatitudeString), ("place.longitude of true", placeLongitudeBool),
             ("place.category of 1", placeCategoryNumber), ("place of \"airport\"", placeOfString),
             ("is_place of \"yes\"", isPlaceString),
@@ -248,9 +253,10 @@ struct LookupTests {
             "categories": ["search_engine", "ai_search"], "verified": true, "identity": "verified",
             "verified_by": "list", "confidence": "high", "first_seen": "2025-07-01", "last_seen": "2026-07-01",
         ]
-        body["resproxy"] = proxy(15)
+        // A match of each, one the pin does not list, and none on the datacenter detail.
+        body["resproxy"] = proxy(15).merging(["match": "address"]) { $1 }
         body["dcproxy"] = proxy(16)
-        body["mobproxy"] = proxy(17)
+        body["mobproxy"] = proxy(17).merging(["match": "range"]) { $1 }
         // Its own detail type, with no counts, and a confidence the pin does not list reads as served.
         body["ispproxy"] = [
             "provider": "p18", "provider_name": "P18", "first_seen": "2025-01-18", "last_seen": "2026-01-18",

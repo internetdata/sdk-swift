@@ -526,7 +526,7 @@ extension ProxyDetail {
             "provider": provider.map { .string($0) }, "provider_name": providerName.map { .string($0) },
             "first_seen": firstSeen.map { .string($0) }, "last_seen": lastSeen.map { .string($0) },
             "hits": hits.map { .int($0) }, "hits_days_pct": hitsDaysPct.map { .int($0) },
-            "providers_num": providersNum.map { .int($0) },
+            "providers_num": providersNum.map { .int($0) }, "match": match.map { .string($0) },
         ])
     }
 }

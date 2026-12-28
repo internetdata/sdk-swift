@@ -22,3 +22,4 @@ typeOverrides:
     Download: WireDownload
     UserAgentVerdict: WireUserAgentVerdict
     IspproxyDetail: WireIspproxyDetail
+    ProxyDetail: WireProxyDetail

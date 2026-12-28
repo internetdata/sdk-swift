@@ -279,7 +279,7 @@ extension DomainLookupResult {
         }
         self.redirects = body.redirects.map { DomainRedirects(total: $0.total, domains: $0.domains) }
         self.backlinks = body.backlinks.map { DomainBacklinks(total: $0.total, domains: $0.domains) }
-        self.capReached = body.capReached
+        self.capReached = servedCapReached(of: body)
     }
 }
 

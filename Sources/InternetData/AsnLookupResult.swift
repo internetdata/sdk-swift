@@ -138,7 +138,7 @@ extension AsnLookupResult {
         self.legacyHostedDomains = servedHostedDomains(of: wire).map {
             AsnHostedDomains(total: $0.value1.total, domains: $0.value1.domains)
         }
-        self.capReached = wire.capReached
+        self.capReached = servedCapReached(of: wire)
     }
 }
 

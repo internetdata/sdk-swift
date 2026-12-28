@@ -13,9 +13,16 @@ protocol ServesCohostedDomains {
     var cohostedDomains: Payload? { get }
 }
 
+protocol ServesCapReached {
+    var capReached: Bool? { get }
+}
+
 extension Components.Schemas.LookupResponse: ServesHostedDomains {}
 extension Components.Schemas.AsnLookupResponse: ServesHostedDomains {}
 extension Components.Schemas.DomainLookupResponse: ServesCohostedDomains {}
+extension Components.Schemas.LookupResponse: ServesCapReached {}
+extension Components.Schemas.AsnLookupResponse: ServesCapReached {}
+extension Components.Schemas.DomainLookupResponse: ServesCapReached {}
 
 func servedHostedDomains<Body: ServesHostedDomains>(of body: Body) -> Body.Payload? {
     body.hostedDomains
@@ -23,4 +30,8 @@ func servedHostedDomains<Body: ServesHostedDomains>(of body: Body) -> Body.Paylo
 
 func servedCohostedDomains<Body: ServesCohostedDomains>(of body: Body) -> Body.Payload? {
     body.cohostedDomains
+}
+
+func servedCapReached<Body: ServesCapReached>(of body: Body) -> Bool? {
+    body.capReached
 }
