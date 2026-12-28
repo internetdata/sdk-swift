@@ -57,6 +57,47 @@ struct DownloadLinkTests {
         await Self.expectOwnError(Self.client(api), link)
     }
 
+    // A `Location` relative to the API's own address names no server to fetch the file from.
+    @Test(
+        "downloadURL hands back no link that is not a whole http or https URL",
+        arguments: [
+            "/dl/x", "//storage.example.com/x", "x", "http:x", "https:/x", "http:///x", "https://",
+            "ftp://storage.example.com/x", "file:///etc/x",
+        ],
+    )
+    func aLinkThatIsNotWholeIsRefused(_ target: String) async throws {
+        let link = "\(target)?\(Self.signature)"
+        let api = try await TestOrigin.start { _ in .redirect(to: link) }
+        defer { Task { try? await api.stop() } }
+        let client = InternetDataClient(options: .init(
+            apiKey: "key", baseURL: URL(string: "http://127.0.0.1:\(api.port)")!, retries: 1,
+        ))
+
+        let failure = await #expect(throws: InternetDataError.self) {
+            try await client.database.downloadURL(id: "vpn_ip_v1", format: .mmdb)
+        }
+
+        #expect(failure?.kind == .serverError && failure?.status == 302)
+        #expect(failure?.message == "the download redirect carried no usable Location header")
+        var text = "\(String(describing: failure))\n"
+        dump(failure, to: &text)
+        #expect(!text.contains("5ec7e7"), "\(text)")
+        #expect(api.receivedPaths.count == 2, "retried as an empty Location is")
+    }
+
+    @Test(
+        "a whole link of either scheme is handed back as served",
+        arguments: ["https://storage.example.com/x", "HTTP://127.0.0.1:65535/x", "http://[::1]:9000/x"],
+    )
+    func aWholeLinkIsHandedBack(_ link: String) async throws {
+        let api = try await TestOrigin.start { _ in .redirect(to: link) }
+        defer { Task { try? await api.stop() } }
+
+        let url = try await Self.client(api).database.downloadURL(id: "vpn_ip_v1", format: .mmdb)
+
+        #expect(url.absoluteString == link)
+    }
+
     @Test("a transfer dropped part way through")
     func aDroppedTransferIsOurError() async throws {
         let storage = try await TestOrigin.start { _ in .truncated(promising: 4096, writing: 16) }

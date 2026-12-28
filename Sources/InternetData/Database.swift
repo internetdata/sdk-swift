@@ -171,7 +171,8 @@ public struct DatabaseAPI: Sendable {
                 }
                 // The header as served: the generated `found.headers.location` is
                 // percent-decoded, which changes what the link's signature covers.
-                guard let location = served.location, let url = URL(string: location), hasDialablePort(url)
+                guard let location = served.location, let url = URL(string: location), isWholeURL(url),
+                    hasDialablePort(url)
                 else {
                     throw InternetDataError(
                         kind: .serverError,
@@ -372,6 +373,17 @@ private func replace(_ destination: URL, with source: URL) throws {
     guard rename(source.path, destination.path) == 0 else {
         throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
+}
+
+// Whether a link can be fetched as it is: `http` or `https` with a host. A `Location` such as
+// `/dl/x`, `//host/x` or `x` cannot, since it names no server or no way to reach one.
+private func isWholeURL(_ url: URL) -> Bool {
+    guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+        let host = URLComponents(url: url, resolvingAgainstBaseURL: false)?.host
+    else {
+        return false
+    }
+    return !host.isEmpty
 }
 
 // Foundation reads any run of digits as a port, and the transport traps on one
