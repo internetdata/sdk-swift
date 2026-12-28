@@ -389,8 +389,9 @@ private func isWholeURL(_ url: URL) -> Bool {
 // Foundation reads any run of digits as a port, and the transport traps on one
 // past 65535 rather than failing. A port past `Int.max` reads as no port at all.
 func hasDialablePort(_ url: URL) -> Bool {
+    // An empty port is the scheme's own, though Swift 6.1 gives one a range after an IPv6 host.
     guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-        components.rangeOfPort != nil
+        let digits = components.rangeOfPort, !digits.isEmpty
     else {
         return true
     }

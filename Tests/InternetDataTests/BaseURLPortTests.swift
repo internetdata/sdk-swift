@@ -40,6 +40,15 @@ struct BaseURLPortTests {
         }
     }
 
+    // RFC 3986 lets a port be empty, which means the scheme's own.
+    @Test("an empty port is no port", arguments: ["http://[::1]:", "http://127.0.0.1:", "http://localhost:"])
+    func anEmptyPortIsTaken(_ text: String) async throws {
+        let base = try #require(URL(string: text))
+        let client = InternetDataClient(options: .init(baseURL: base, transport: StubTransport.answering("9.9.9.9")))
+
+        #expect(try await client.lookup("9.9.9.9").ip == "9.9.9.9")
+    }
+
     @Test("the last port there is is dialed")
     func theLastPortIsTaken() async throws {
         let stub = StubTransport.answering("9.9.9.9")
