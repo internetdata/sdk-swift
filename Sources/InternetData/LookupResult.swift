@@ -114,8 +114,8 @@ public struct LookupResult: Sendable, Hashable {
     /// How many registered domains resolve to the address, and the 10 most popular, from Reverse
     /// IP. On a paid plan that includes it; `nil` otherwise.
     public let reverseIp: ReverseIp?
-    /// What ``reverseIp`` was called before 2026-12-02, served beside it and equal to it. Removed in
-    /// the next major version.
+    /// What ``reverseIp`` was called before 2026-12-02. The API no longer sends it, so a served
+    /// answer reads `nil` here: read ``reverseIp``. Removed in the next major version.
     @available(*, deprecated, renamed: "reverseIp")
     public var hostedDomains: HostedDomains? { legacyHostedDomains }
     /// What ``hostedDomains`` reads. Stored apart because assigning a deprecated property in the
@@ -125,11 +125,10 @@ public struct LookupResult: Sendable, Hashable {
     /// was sent, on a paid plan that includes it. `nil` when none was, and on a bogon, which is
     /// answered locally.
     public let userAgent: UserAgentVerdict?
-    /// On every answer, `false`: a key past its organization's quota, or a paid key's
-    /// overage cap, is refused with a `429` rather than answered, and the member stays
-    /// for the clients that read it. A call raises
-    /// ``InternetDataErrorKind/quotaExceeded`` for a `true` one, carrying the answer as
-    /// ``InternetDataError/result``.
+    /// The API no longer sends this, so a served answer reads `nil`: a key past its
+    /// organization's quota, or a paid key's overage cap, is refused with a `429`. A call
+    /// raises ``InternetDataErrorKind/quotaExceeded`` for a `true` one, carrying the answer
+    /// as ``InternetDataError/result``.
     public let capReached: Bool?
 }
 

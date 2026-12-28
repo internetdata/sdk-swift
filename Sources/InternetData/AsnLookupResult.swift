@@ -59,18 +59,17 @@ public struct AsnLookupResult: Sendable, Hashable {
     /// How many registered domains it hosts, and the 10 most popular, from Reverse ASN. On a paid
     /// plan that includes it.
     public let reverseAsn: ReverseAsn?
-    /// What ``reverseAsn`` was called before 2026-12-02, served beside it and equal to it. Removed in
-    /// the next major version.
+    /// What ``reverseAsn`` was called before 2026-12-02. The API no longer sends it, so a served
+    /// answer reads `nil` here: read ``reverseAsn``. Removed in the next major version.
     @available(*, deprecated, renamed: "reverseAsn")
     public var hostedDomains: AsnHostedDomains? { legacyHostedDomains }
     /// What ``hostedDomains`` reads. Stored apart because assigning a deprecated property in the
     /// initializer would warn.
     let legacyHostedDomains: AsnHostedDomains?
-    /// On every answer, `false`: a key past its organization's quota, or a paid key's
-    /// overage cap, is refused with a `429` rather than answered, and the member stays
-    /// for the clients that read it. A call raises
-    /// ``InternetDataErrorKind/quotaExceeded`` for a `true` one, carrying the answer as
-    /// ``InternetDataError/result``.
+    /// The API no longer sends this, so a served answer reads `nil`: a key past its
+    /// organization's quota, or a paid key's overage cap, is refused with a `429`. A call
+    /// raises ``InternetDataErrorKind/quotaExceeded`` for a `true` one, carrying the answer
+    /// as ``InternetDataError/result``.
     public let capReached: Bool?
 }
 
