@@ -376,7 +376,7 @@ private func replace(_ destination: URL, with source: URL) throws {
 
 // Foundation reads any run of digits as a port, and the transport traps on one
 // past 65535 rather than failing. A port past `Int.max` reads as no port at all.
-private func hasDialablePort(_ url: URL) -> Bool {
+func hasDialablePort(_ url: URL) -> Bool {
     guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
         components.rangeOfPort != nil
     else {

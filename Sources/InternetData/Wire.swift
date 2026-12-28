@@ -46,6 +46,11 @@ struct NamedTransport: ClientTransport {
     func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
     ) async throws -> (HTTPResponse, HTTPBody?) {
+        // The default transport traps on a port past 65535, and the client's
+        // initializer cannot throw, so such a base URL is refused here.
+        guard hasDialablePort(baseURL) else {
+            throw InternetDataError(kind: .badRequest, message: "the base URL's port is past 65535")
+        }
         var request = request
         request.headerFields[.userAgent] = Self.userAgent
         return try await base.send(request, body: body, baseURL: baseURL, operationID: operationID)
