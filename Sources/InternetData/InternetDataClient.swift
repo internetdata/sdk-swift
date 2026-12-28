@@ -23,6 +23,9 @@ public struct InternetDataClient: Sendable {
     /// sent in chunks of this size.
     static let batchMax = 1000
 
+    /// The longest body `POST /batch` reads; a longer one is refused whole, with a `413`.
+    static let batchMaxBytes = 512 * 1024
+
     /// The licensed database downloads, for keys that carry the `db.download` scope.
     public let database: DatabaseAPI
 
@@ -383,8 +386,9 @@ public struct InternetDataClient: Sendable {
     /// Looks many addresses up in as few requests as possible.
     ///
     /// Bogons are answered locally and cached answers are reused; everything
-    /// else goes to `POST /batch` in chunks of up to 1000 addresses, with at
-    /// most `concurrency` chunks in flight. Keyed by address rather than
+    /// else goes to `POST /batch` in chunks of up to 1000 addresses and 512 KB of
+    /// body, so an over-long line never fails the others, with at most
+    /// `concurrency` chunks in flight. Keyed by address rather than
     /// positional, so duplicates in the input collapse to a single entry and the
     /// caller never has to line two lists up. An address that fails carries its
     /// error as its value, so one bad entry cannot lose the rest of the answers:
@@ -489,9 +493,7 @@ public struct InternetDataClient: Sendable {
         } else {
             pending = served
         }
-        let chunks = stride(from: 0, to: pending.count, by: Self.batchMax).map {
-            Array(pending[$0..<min($0 + Self.batchMax, pending.count)])
-        }
+        let chunks = batchChunks(pending, agents)
 
         // Primed with `limit` children and topped back up as each one lands, so
         // peak in-flight is the limit rather than the number of chunks, and a
@@ -850,6 +852,43 @@ func withoutLogin(_ url: URL) -> String {
     parts?.user = nil
     parts?.password = nil
     return parts?.string ?? "<unreadable base URL>"
+}
+
+// The requests a batch is sent in: at most `batchMax` addresses each, in a body the API reads. An
+// address too long to fit is sent alone, and the API's `413` is its own error.
+private func batchChunks(_ ips: [String], _ agents: [String: String]) -> [[String]] {
+    // `{"ips":[],"user_agents":{}}`
+    let envelope = 27
+    var chunks: [[String]] = []
+    var chunk: [String] = []
+    var bytes = envelope
+    for ip in ips {
+        let address = jsonBytes(ip)
+        // Its text and a comma in `ips`, and the text again beside its agent in `user_agents`.
+        let entry = address + 1 + (agents[ip].map { address + jsonBytes($0) + 2 } ?? 0)
+        if chunk.count == InternetDataClient.batchMax
+            || (!chunk.isEmpty && bytes + entry > InternetDataClient.batchMaxBytes)
+        {
+            chunks.append(chunk)
+            chunk = []
+            bytes = envelope
+        }
+        chunk.append(ip)
+        bytes += entry
+    }
+    if !chunk.isEmpty {
+        chunks.append(chunk)
+    }
+    return chunks
+}
+
+// The most bytes `text` takes as a JSON string, quotes included. Counted rather than encoded, and
+// never fewer than the encoder writes, which escapes `/` too.
+private func jsonBytes(_ text: String) -> Int {
+    text.utf8.reduce(2) { total, byte in
+        total + (byte < 0x20 ? 6 : byte == UInt8(ascii: "\"") || byte == UInt8(ascii: "\\")
+            || byte == UInt8(ascii: "/") ? 2 : 1)
+    }
 }
 
 // An empty user agent is none, as the API reads `user_agent=`. A long one is
