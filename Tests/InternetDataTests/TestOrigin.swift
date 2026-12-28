@@ -50,7 +50,9 @@ final class TestOrigin: Sendable {
             .serverChannelOption(.backlog, value: 16)
             .serverChannelOption(.socketOption(.so_reuseaddr), value: 1)
             .childChannelInitializer { channel in
-                channel.pipeline.configureHTTPServerPipeline().flatMap {
+                // One at a time: two origins building their first pipeline at once can crash Swift
+                // 6.1, reading the metadata of a type the other thread is still building.
+                setup.withLock { channel.pipeline.configureHTTPServerPipeline() }.flatMap {
                     channel.pipeline.addHandler(Handler(answer: answer, log: log))
                 }
             }
@@ -58,6 +60,8 @@ final class TestOrigin: Sendable {
             .get()
         return TestOrigin(channel: channel, group: group, log: log)
     }
+
+    private static let setup = NSLock()
 
     func stop() async throws {
         try? await channel.close().get()
