@@ -495,9 +495,18 @@ struct ConformanceTests {
     @Test("every vocabulary case reads as served", arguments: Corpus.shared.vocabulary.cases.map(\.name))
     func vocabularyReadsAsServed(_ name: String) async throws {
         let testCase = corpus.vocabularyCase(name)
-        let path = try #require(Self.vocabularyPaths[testCase.call], "\(name): no call \(testCase.call)")
+        // A lookup is routed by its target, a database call by its path.
+        let path = try #require(
+            testCase.call == "lookup" ? testCase.target : Self.vocabularyPaths[testCase.call],
+            "\(name): no call \(testCase.call)",
+        )
         let stub = StubTransport([path: .init(status: 200, body: testCase.answer.encoded)])
-        let read = try await Self.read(testCase.call, testClient(stub, retries: 0))
+        let client = testClient(stub, retries: 0)
+        let read = if testCase.call == "lookup" {
+            Self.tree(try await client.lookup(path))
+        } else {
+            try await Self.read(testCase.call, client)
+        }
 
         #expect(!testCase.expect.isEmpty, "\(name) asserts nothing")
         for (key, want) in testCase.expect {
@@ -606,6 +615,16 @@ struct ConformanceTests {
                     }),
                 ])
             }),
+        ])
+    }
+
+    static func tree(_ result: LookupResult) -> JSONValue {
+        .object([
+            "ip": .string(result.ip),
+            "resproxy": .object([
+                "provider": result.resproxy?.provider.map { .string($0) } ?? .null,
+                "match": result.resproxy?.match.map { .string($0) } ?? .null,
+            ]),
         ])
     }
 

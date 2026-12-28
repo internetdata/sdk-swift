@@ -33,6 +33,8 @@ struct Corpus: Decodable, Sendable {
         struct Case: Decodable, Sendable {
             let name: String
             let call: String
+            // The address a `lookup` case asks for.
+            let target: String?
             let answer: JSONValue
             let expect: [String: JSONValue]
         }
