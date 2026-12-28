@@ -2,6 +2,18 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.6.0 - 2026-12-28
+
+### Features
+
+- Spec 2026.12.27.2: residential and mobile proxy details say how the address matched ([`dafe696`](https://github.com/internetdata/sdk-swift/commit/dafe6963aa8754202c579037b45768cb0c68843c))
+
+### Fixes
+
+- Keep over-long batch lines from failing the addresses sent with them ([`60d9224`](https://github.com/internetdata/sdk-swift/commit/60d9224955c12883cfe66bc56c795956c3fe2ede))
+- A port past 65535 in the base URL is a bad request, not a crash ([`21b430f`](https://github.com/internetdata/sdk-swift/commit/21b430f61885171a6f53657cf3017a89df143b90))
+- Download: a redirect to anything but a whole http or https link is a server error ([`ed3000c`](https://github.com/internetdata/sdk-swift/commit/ed3000c8280ae27aef5d398bb165d6370d3d27f1))
+
 ## 4.5.1 - 2026-12-27
 
 ### Fixes
