@@ -122,6 +122,37 @@ struct SecretTests {
         #expect("\(token)".contains("apikey: nil"))
     }
 
+    @Test("with a login in the base URL and a key, every API request carries the key alone")
+    func theKeyWinsOverALogin() async throws {
+        let answer = StubTransport.answerJSON(for: "9.9.9.9")
+        for key in [Self.secrets[0], nil] {
+            let api = try await TestOrigin.start { path in
+                if path.hasPrefix("/api/v2/database/download") {
+                    .redirect(to: "https://storage.example.com/x")
+                } else if path.hasPrefix("/api/v2/database/list") {
+                    .listing
+                } else if path == "/batch" {
+                    .json(#"{"results":{},"errors":{}}"#)
+                } else {
+                    .json(answer)
+                }
+            }
+            defer { Task { try? await api.stop() } }
+            let client = InternetDataClient(options: .init(
+                apiKey: key, baseURL: URL(string: "http://alice:pw-77d0aa@127.0.0.1:\(api.port)")!,
+                cache: nil, retries: 0,
+            ))
+
+            _ = try await client.lookup("9.9.9.9")
+            _ = try await client.lookupBatch(["1.1.1.1", "8.8.8.8"])
+            _ = try await client.database.list()
+            _ = try await client.database.downloadURL(id: "vpn_ip_v1", format: .mmdb)
+
+            // One header each; without a key, the default transport sends no login of its own.
+            #expect(api.receivedAuthorizations == Array(repeating: key.map { "Bearer \($0)" }, count: 4))
+        }
+    }
+
     @Test("calls on a base URL with a login still go out, and no error repeats it")
     func aLoginNeverReachesAnError() async throws {
         let answer = StubTransport.answerJSON(for: "9.9.9.9")

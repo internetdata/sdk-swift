@@ -116,7 +116,9 @@ final class TestOrigin: Sendable {
             switch unwrapInboundIn(data) {
             case .head(let head):
                 uri = head.uri
-                authorization = head.headers.first(name: "Authorization")
+                // Every one sent, so a second header cannot hide behind the first.
+                let sent = head.headers["Authorization"]
+                authorization = sent.isEmpty ? nil : sent.joined(separator: " | ")
                 userAgent = head.headers.first(name: "User-Agent")
             case .body:
                 break
