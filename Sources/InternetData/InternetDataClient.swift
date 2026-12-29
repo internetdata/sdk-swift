@@ -850,6 +850,10 @@ extension InternetDataClient.Options: CustomStringConvertible, CustomDebugString
 // A base URL as this library prints it and puts in a browser's link: with no login,
 // which is for the server alone.
 func withoutLogin(_ url: URL) -> String {
+    // A password past the host reads as a path, a query or a fragment, so none of such a URL is shown.
+    guard !holdsStrayAt(url) else {
+        return "<unusable base URL>"
+    }
     guard url.user != nil || url.password != nil else {
         return url.absoluteString
     }
