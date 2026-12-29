@@ -193,8 +193,8 @@ public struct IspproxyDetail: Sendable, Hashable {
     /// The last day it was listed, earlier than the newest day once it is no longer listed.
     public let lastSeen: String?
     /// How sure we are that the address is an ISP proxy: `high` where we're sure, `medium` where
-    /// it likely is, and `low` where it may be, on evidence too weak to block it on alone. A value
-    /// the API adds after this release reads as served.
+    /// it likely is, and `low` where we're less sure than that. A value the API adds after this
+    /// release reads as served.
     public let confidence: String?
 
     public var isEmpty: Bool {
