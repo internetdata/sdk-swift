@@ -51,9 +51,36 @@ struct NamedTransport: ClientTransport {
         guard hasDialablePort(baseURL) else {
             throw InternetDataError(kind: .badRequest, message: "the base URL's port is past 65535")
         }
+        guard !holdsStrayAt(baseURL) else {
+            throw InternetDataError(kind: .badRequest, message: strayAtMessage)
+        }
         var request = request
         request.headerFields[.userAgent] = Self.userAgent
         return try await base.send(request, body: body, baseURL: baseURL, operationID: operationID)
+    }
+}
+
+let strayAtMessage = "the base URL has a bare @ past its host: percent-encode a password holding /, ? or #,"
+    + " and write an @ in a path as %40"
+
+/// Whether a base URL holds a bare `@` past its host. A password with a raw `/`, `?` or `#` ends the host early,
+/// so `https://alice:12/3@host` is read as the host `alice`, and the API key would go there. An `@` is a path's
+/// own where it opens a segment after the first and that segment holds no `.` or `:`, as in `/v1/@edge`.
+func holdsStrayAt(_ url: URL) -> Bool {
+    let text = url.absoluteString
+    // With no `//` after the scheme there is no host for a login to be in front of.
+    guard let colon = text.firstIndex(of: ":"), text[colon...].hasPrefix("://") else {
+        return text.contains("@")
+    }
+    let past = text[text.index(colon, offsetBy: 3)...].drop { !"/?#".contains($0) }
+    let path = past.prefix { $0 != "?" && $0 != "#" }
+    if past[path.endIndex...].contains("@") {
+        return true
+    }
+    // A path starts with its `/`, so its first segment is the second piece.
+    return path.split(separator: "/", omittingEmptySubsequences: false).enumerated().contains { index, segment in
+        segment.contains("@")
+            && (index < 2 || segment.first != "@" || segment.dropFirst().contains { "@.:".contains($0) })
     }
 }
 

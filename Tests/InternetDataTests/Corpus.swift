@@ -24,6 +24,13 @@ struct Corpus: Decodable, Sendable {
     /// Read loosely, because its cases tell `null` apart from absent.
     let oauth: JSONValue
     let vocabulary: Vocabulary
+    let baseUrlLogin: BaseURLLogin
+
+    /// Base URLs whose password ends the host early, and ones that only look like it.
+    struct BaseURLLogin: Decodable, Sendable {
+        let refused: [String]
+        let accepted: [String]
+    }
 
     /// Values the API may add to a closed list, and the plan's name. Each
     /// `expect` key is a wire path through the answer.

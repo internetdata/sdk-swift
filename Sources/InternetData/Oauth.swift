@@ -188,8 +188,8 @@ public struct OauthAPI: Sendable {
     ///     Check it before exchanging the code.
     ///   - resource: The RFC 8707 resource the token is meant for.
     /// - Throws: ``InternetDataError`` with kind `badRequest` for an empty
-    ///   `clientID`, `redirectURI` or `codeChallenge`. An empty option is left
-    ///   out, like one not given.
+    ///   `clientID`, `redirectURI` or `codeChallenge`, and for a base URL with a
+    ///   bare `@` past its host. An empty option is left out, like one not given.
     public func authorizationURL(
         clientID: String, redirectURI: String, codeChallenge: String,
         scope: String? = nil, state: String? = nil, resource: String? = nil,
@@ -197,6 +197,9 @@ public struct OauthAPI: Sendable {
         let required = [("client_id", clientID), ("redirect_uri", redirectURI), ("code_challenge", codeChallenge)]
         if let empty = required.first(where: { $0.1.isEmpty }) {
             throw InternetDataError(kind: .badRequest, message: "\(empty.0) must not be empty")
+        }
+        guard !holdsStrayAt(baseURL) else {
+            throw InternetDataError(kind: .badRequest, message: strayAtMessage)
         }
         var params = [("response_type", "code")] + required + [("code_challenge_method", Self.pkceMethod)]
         for (name, value) in [("scope", scope), ("state", state), ("resource", resource)] {
