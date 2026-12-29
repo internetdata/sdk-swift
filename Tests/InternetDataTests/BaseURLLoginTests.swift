@@ -7,7 +7,13 @@ import Testing
 /// `alice` and port 123, where the API key would go.
 @Suite("A password past the host")
 struct BaseURLLoginTests {
-    @Test("every call refuses it as a bad request and sends nothing", arguments: Corpus.shared.baseUrlLogin.refused)
+    // The last two end the password at a `/` just before the `@`, in front of a host with no dot.
+    @Test(
+        "every call refuses it as a bad request and sends nothing",
+        arguments: Corpus.shared.baseUrlLogin.refused + [
+            "https://alice:123/x/@gateway/v1", "https://alice:/x/@gateway",
+        ],
+    )
     func everyCallRefusesIt(_ text: String) async throws {
         let stub = StubTransport.answering("9.9.9.9")
         let client = InternetDataClient(options: .init(
@@ -42,7 +48,7 @@ struct BaseURLLoginTests {
             #expect(failure?.kind == .badRequest, "\(name)")
             #expect(failure?.status == nil, "\(name)")
             let message = failure?.message ?? ""
-            for part in ["alice", "123", "456", "internetdata", "https:"] {
+            for part in ["alice", "123", "456", "internetdata", "gateway", "https:"] {
                 #expect(!message.contains(part), "\(name): \(message)")
             }
         }
@@ -52,7 +58,10 @@ struct BaseURLLoginTests {
     // A literal `@` in a path goes percent-encoded, and one that opens a later segment stays as it is.
     @Test(
         "a base URL whose @ is a path's own is used",
-        arguments: Corpus.shared.baseUrlLogin.accepted + ["https://proxy.example.test/v1/@edge"],
+        arguments: Corpus.shared.baseUrlLogin.accepted + [
+            "https://proxy.example.test/v1/@edge", "https://user:pw@proxy.example.test/v1/@edge",
+            "https://[::1]/v1/@edge",
+        ],
     )
     func aPathsOwnAtIsTaken(_ text: String) async throws {
         let stub = StubTransport.answering("9.9.9.9")

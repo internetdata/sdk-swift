@@ -48,6 +48,7 @@ struct SecretTests {
         arguments: [
             "https://alice:7351/pw-77d0aa@api.example.com", "https://alice:7351?pw-77d0aa@api.example.com",
             "https://alice:7351#pw-77d0aa@api.example.com", "alice:pw-77d0aa@api.example.com",
+            "https://alice:7351/pw-77d0aa/@gateway",
         ],
     )
     func aPasswordPastTheHostIsNotPrinted(_ text: String) throws {

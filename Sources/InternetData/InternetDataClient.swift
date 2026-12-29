@@ -728,8 +728,8 @@ extension InternetDataClient {
         ///
         /// A password in it holding `/`, `?` or `#` has to be percent-encoded: a bare
         /// `@` past the host is refused as ``InternetDataErrorKind/badRequest``, as a
-        /// port past 65535 is, and nothing is sent. An `@` that opens a later segment
-        /// of the path, as in `/v1/@edge`, is taken.
+        /// port past 65535 is, and nothing is sent. Where the URL names no port, an `@`
+        /// that opens a later segment of the path, as in `/v1/@edge`, is taken.
         ///
         /// ``InternetDataClient/oauth`` signs in at the apex rather than here, which
         /// serves no OAuth path: a leading `api.` is dropped and `api-<name>.`
