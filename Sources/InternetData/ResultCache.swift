@@ -160,7 +160,7 @@ actor ResultCache {
     }
 
     /// How the flight a ``Claim/wait(_:)`` named ended, or ``Landing/cancelled``
-    /// once the calling task is cancelled, which leaves the flight to its leader.
+    /// once the calling task is canceled, which leaves the flight to its leader.
     func collect(_ id: UUID) async -> Landing {
         if let landing = tickets[id]?.landing {
             tickets[id] = nil
@@ -228,7 +228,7 @@ actor ResultCache {
     }
 
     /// How a flight ended. A failure reaches every waiter and is cached for none;
-    /// an abandoned flight, its leader cancelled, sends each waiter to ask again.
+    /// an abandoned flight, its leader canceled, sends each waiter to ask again.
     enum Landing: Sendable {
         case served(LookupResult)
         case failed(any Error)

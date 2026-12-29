@@ -403,7 +403,7 @@ public struct InternetDataClient: Sendable {
     /// plan: a free key's request of two or more is a bad request (HTTP 402). A
     /// request of one address is answered as its lookup would be.
     ///
-    /// Throws only when cancelled, or when ``BatchOptions/concurrency`` is below
+    /// Throws only when canceled, or when ``BatchOptions/concurrency`` is below
     /// 1 or ``BatchOptions/timeout`` is a bound no attempt could meet, each
     /// refused as ``InternetDataErrorKind/badRequest`` before any request.
     public func lookupBatch(
@@ -523,7 +523,7 @@ public struct InternetDataClient: Sendable {
             await abandon(led, agents)
             throw error
         }
-        // A chunk never started, its batch cancelled first, landed nothing.
+        // A chunk never started, its batch canceled first, landed nothing.
         await abandon(led, agents)
         // Covers the one case no child can report: cancellation before the group
         // was primed, where nothing ran and the result would otherwise be keys
@@ -681,7 +681,7 @@ public struct InternetDataClient: Sendable {
     }
 
     // An address another call had in flight when this batch boarded: its answer,
-    // or, its leader cancelled, this batch's own lookup of it.
+    // or, its leader canceled, this batch's own lookup of it.
     private func collect(
         _ ip: String, _ userAgent: String?, _ ticket: UUID, _ options: BatchOptions,
     ) async throws -> BatchResults.Outcome {

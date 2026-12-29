@@ -404,7 +404,7 @@ func withRetry<T>(_ retries: Int, _ operation: () async throws -> T) async throw
         do {
             return try await operation()
         } catch {
-            // A cancelled task must not be retried, and the failure it reports
+            // A canceled task must not be retried, and the failure it reports
             // is the cancellation rather than whatever the transport made of
             // it. Checking the task is more robust than matching on an error
             // type the transport may have wrapped or renamed.
@@ -478,10 +478,10 @@ func checkRetries(_ retries: Int) throws {
 
 /// Bounds one attempt with a deadline the library owns.
 ///
-/// Raced rather than left to cancellation: cancelling the attempt releases its
+/// Raced rather than left to cancellation: canceling the attempt releases its
 /// connection, but only a transport that HONORS cancellation then returns, and
 /// one supplied through ``InternetDataClient/Options/transport`` need not. So
-/// the caller is answered at the deadline, and the attempt is cancelled and
+/// the caller is answered at the deadline, and the attempt is canceled and
 /// left to finish on its own.
 func withDeadline<T: Sendable>(
     _ timeout: Duration, _ operation: @escaping @Sendable () async throws -> T,

@@ -2,7 +2,7 @@ import Foundation
 
 /// What an API key is entitled to, and what it has spent.
 ///
-/// Everything here describes the key that asked: there is no way to enquire
+/// Everything here describes the key that asked: there is no way to inquire
 /// about another organization, because the credential IS the question.
 public struct Entitlement: Sendable, Hashable {
     /// The organization the key belongs to.

@@ -253,7 +253,7 @@ The database calls live under `client.database`, where the sibling VPNDetection 
 
 A license is held against a FAMILY (`vpn_ip`), while a download names a VERSION (`vpn_ip_v1`), so the IDs everything below takes come from `versions`. Old versions are frozen rather than migrated, so both stay downloadable.
 
-`list`, `metadata`, `checksums`, `downloads` and `downloadURL` each take a `timeout` of their own. The transfers deliberately take none, so there is nothing to pass and a call that tries does not compile rather than accepting the option and quietly doing nothing with it: a database runs to gigabytes and minutes, so any bound that suits a JSON call would abandon a healthy download. `downloadURL` does take one, because minting the link is an ordinary API request - it bounds that request, not whatever you do with the link afterwards.
+`list`, `metadata`, `checksums`, `downloads` and `downloadURL` each take a `timeout` of their own. The transfers deliberately take none, so there is nothing to pass and a call that tries does not compile rather than accepting the option and quietly doing nothing with it: a database runs to gigabytes and minutes, so any bound that suits a JSON call would abandon a healthy download. `downloadURL` does take one, because minting the link is an ordinary API request - it bounds that request, not whatever you do with the link afterward.
 
 ### What is inside a database
 
@@ -273,7 +273,7 @@ Not every database is built in every format: the `_provider` catalogs are keyed 
 
 ### Downloading
 
-`download` streams straight to disk, so nothing bigger than a single chunk is ever held in memory whatever the file weighs. It writes a neighbouring `.part` file and renames it over the destination in one step on success, so a transfer that dies half way leaves nothing that reads as a whole database, and a file already there stays until the new one takes its place:
+`download` streams straight to disk, so nothing bigger than a single chunk is ever held in memory whatever the file weighs. It writes a neighboring `.part` file and renames it over the destination in one step on success, so a transfer that dies half way leaves nothing that reads as a whole database, and a file already there stays until the new one takes its place:
 
 ```swift
 let written = try await client.database.download(
