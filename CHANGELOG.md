@@ -2,6 +2,14 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.6.1 - 2026-12-29
+
+### Fixes
+
+- Refuse a base URL whose password holds a raw /, ? or # ([`88b2989`](https://github.com/internetdata/sdk-swift/commit/88b29892649b53d18c93e76964a7c2459addf5c8))
+- Printing a client shows no password that lands past the base URL's host ([`b29408f`](https://github.com/internetdata/sdk-swift/commit/b29408fb307e25198fccc473a7b9c4fd5e547e83))
+- Report the status an answer came under when a call refuses it ([`5ca4ee8`](https://github.com/internetdata/sdk-swift/commit/5ca4ee846ad0ebfd9f9c7eba2cee386b9172638c))
+
 ## 4.6.0 - 2026-12-28
 
 ### Features
