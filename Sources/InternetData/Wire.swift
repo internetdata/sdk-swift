@@ -231,9 +231,11 @@ struct ErrorMiddleware: ClientMiddleware {
         guard status >= 400 else {
             // An answer is the answer whatever 2xx status it comes under, and the generated
             // client decodes only a 200: any other was an unexpected response, sent three times.
-            guard (201..<300).contains(status) else {
+            // A batch reads its answer itself, under whatever status it came.
+            guard (201..<300).contains(status), operationID != "lookupBatch" else {
                 return (response, responseBody)
             }
+            ServedStatus.current?.record(Int(status))
             var served = response
             served.status = .ok
             return (served, responseBody)
@@ -330,17 +332,37 @@ struct NullMiddleware: ClientMiddleware {
 /// capture ``DatabaseAPI/downloadURL(id:format:build:timeout:)`` binds around its
 /// one request.
 enum ServedLocation {
-    @TaskLocal static var current: Capture?
+    @TaskLocal static var current: Capture<String>?
+}
 
-    final class Capture: @unchecked Sendable {
-        private let lock = NSLock()
-        private var value: String?
+/// The 2xx status an answer came under where ``ErrorMiddleware`` handed it on as a
+/// 200. Bound around each attempt by ``withDeadline(_:_:)``, so an answer the call
+/// refuses is reported under its own status.
+enum ServedStatus {
+    @TaskLocal static var current: Capture<Int>?
 
-        var location: String? { lock.withLock { value } }
-
-        func record(_ location: String?) {
-            lock.withLock { value = location }
+    static func restored(_ error: any Error, _ status: Int?) -> any Error {
+        guard let status else {
+            return error
         }
+        // What is no answer's failure, a cancellation included, carries no 200 and passes as it is.
+        let failure = InternetDataError.wrapping(error)
+        guard failure.status == 200 else {
+            return error
+        }
+        return InternetDataError(kind: failure.kind, message: failure.message, status: status)
+    }
+}
+
+/// One thing a response carried that the generated client does not pass on as served.
+final class Capture<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Value?
+
+    var value: Value? { lock.withLock { stored } }
+
+    func record(_ value: Value?) {
+        lock.withLock { stored = value }
     }
 }
 
@@ -466,11 +488,12 @@ func withDeadline<T: Sendable>(
 ) async throws -> T {
     try checkTimeout(timeout)
     let race = Race<T>()
+    let served = Capture<Int>()
     let attempt = Task {
         do {
-            race.settle(.success(try await operation()))
+            race.settle(.success(try await ServedStatus.$current.withValue(served) { try await operation() }))
         } catch {
-            race.settle(.failure(error))
+            race.settle(.failure(ServedStatus.restored(error, served.value)))
         }
     }
     let timer = Task {

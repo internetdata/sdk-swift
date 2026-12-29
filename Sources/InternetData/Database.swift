@@ -152,7 +152,7 @@ public struct DatabaseAPI: Sendable {
         let named = build?.isEmpty == false ? build : nil
         return try await withRetry(retries) {
             try await withDeadline(timeout ?? self.timeout) {
-                let served = ServedLocation.Capture()
+                let served = Capture<String>()
                 let output = try await ServedLocation.$current.withValue(served) {
                     try await api.downloadDatabaseV2(
                         query: .init(id: id, format: format.rawValue, build: named),
@@ -171,7 +171,7 @@ public struct DatabaseAPI: Sendable {
                 }
                 // The header as served: the generated `found.headers.location` is
                 // percent-decoded, which changes what the link's signature covers.
-                guard let location = served.location, let url = URL(string: location), isWholeURL(url),
+                guard let location = served.value, let url = URL(string: location), isWholeURL(url),
                     hasDialablePort(url)
                 else {
                     throw InternetDataError(

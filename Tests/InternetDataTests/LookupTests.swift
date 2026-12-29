@@ -377,6 +377,60 @@ struct LookupTests {
         await #expect(stub.callCount == 5, "each call is sent once")
     }
 
+    @Test("an answer refused under a 2xx status carries that status", arguments: [200, 201, 203, 206])
+    func aRefusedAnswerCarriesItsStatus(_ status: Int) async throws {
+        var undated = StubTransport.answer(for: "1.1.1.1")
+        undated["is_vpn"] = true
+        undated["vpn"] = ["last_seen": "tomorrow"]
+        var nulled = StubTransport.answer(for: "2.2.2.2")
+        nulled["vpn"] = NSNull()
+        var untiered = Self.entitlementBody
+        untiered["plan"] = ["key": "max", "tier": ""]
+        let calls: [(String, String, [String: Any], @Sendable (InternetDataClient) async throws -> Void)] = [
+            ("a date", "1.1.1.1", undated, { _ = try await $0.lookup("1.1.1.1") }),
+            ("myIP's date", "myip", undated, { _ = try await $0.myIP() }),
+            ("a null", "2.2.2.2", nulled, { _ = try await $0.lookup("2.2.2.2") }),
+            ("a short answer", "3.3.3.3", [:], { _ = try await $0.lookup("3.3.3.3") }),
+            ("an AS", "asn/9009", [:], { _ = try await $0.lookupASN(9009) }),
+            ("a domain", "domain/example.com", [:], { _ = try await $0.lookupDomain("example.com") }),
+            ("a tier", StubTransport.entitlementPath, untiered, { _ = try await $0.myEntitlement() }),
+            ("a build's date", "/api/v2/database/metadata",
+                ["id": "vpn_ip_v1", "updated": "tomorrow", "entries": 1, "schema": [String: Any]()],
+                { _ = try await $0.database.metadata(id: "vpn_ip_v1") }),
+        ]
+
+        for (name, route, body, call) in calls {
+            let stub = StubTransport([route: .json(body, status: status)])
+            let client = client(stub, apiKey: "key", cache: nil, retries: 1)
+
+            let failure = await #expect(throws: InternetDataError.self, "\(name)") { try await call(client) }
+
+            #expect(failure?.kind == .serverError, "\(name)")
+            #expect(failure?.status == status, "\(name)")
+            await #expect(stub.callCount == 2, "\(name)")
+        }
+
+        let batches: [(String, [String: Any])] = [
+            ("an entry", ["results": ["45.83.91.1": [String: Any]()], "errors": [String: Any]()]),
+            ("a dated entry", ["results": ["45.83.91.1": undated]]),
+            ("an error entry", ["errors": ["45.83.91.1": [String: Any]()]]),
+            ("no entry", ["results": [String: Any]()]),
+            ("no map", [:]),
+        ]
+        for (name, body) in batches {
+            let stub = StubTransport(["batch": .json(body, status: status)])
+
+            let answers = try await client(stub, apiKey: "key", cache: nil, retries: 0).lookupBatch(["45.83.91.1"])
+
+            guard case .failure(let failure)? = answers["45.83.91.1"] else {
+                Issue.record("\(name): no failure")
+                continue
+            }
+            #expect(failure.kind == .serverError, "\(name)")
+            #expect(failure.status == status, "\(name)")
+        }
+    }
+
     // ispproxy is a paid member like dcproxy: absent on a free answer, as served on a paid one with
     // a confidence the pin does not list, and false and empty on a bogon.
     @Test("is_ispproxy and ispproxy read absent on a free answer, as served on a paid one, empty on a bogon")
