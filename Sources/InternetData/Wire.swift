@@ -31,8 +31,9 @@ enum DefaultTransport {
     private static let httpClient: HTTPClient = {
         var configuration = HTTPClient.Configuration(redirectConfiguration: .disallow)
         // At its default of 8 a host, a ninth HTTP/1.1 request waited for a connection against its own
-        // timeout, whatever `concurrency` asked for.
-        configuration.connectionPool.concurrentHTTP1ConnectionsPerHostSoftLimit = 256
+        // timeout, whatever `concurrency` asked for. Not higher: a burst opens this many sockets before
+        // HTTP/2 is agreed, and macOS commonly gives a process 256 file descriptors.
+        configuration.connectionPool.concurrentHTTP1ConnectionsPerHostSoftLimit = 64
         // A connection that fails (refused, no DNS answer, a bad certificate) fails its attempt at once.
         // Retried in here it held each attempt 10 s, and a shorter timeout said only that it timed out.
         // This library does its own retries.
