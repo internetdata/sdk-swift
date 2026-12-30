@@ -202,16 +202,17 @@ struct V6Address: Hashable {
 }
 
 /// Whether a lookup may send a string that is no bogon: an IPv4 or an IPv6
-/// address, the latter with or without a zone. An IPv4 octet with a leading zero
-/// is refused, as the API refuses it, though ``isBogon(_:)`` reads one.
+/// address, the latter with or without a zone.
 func isAddress(_ ip: String) -> Bool {
     let ip = unzoned(ip)
     if ip.contains(":") {
         return V6Address(ip) != nil
     }
-    return v4ToInt(ip) != nil && ip.split(separator: ".").allSatisfy { $0 == "0" || !$0.hasPrefix("0") }
+    return v4ToInt(ip) != nil
 }
 
+/// A dotted IPv4 address as a number. A part with a leading zero is no address:
+/// the API refuses one, and `010` read as ten would make a private address of it.
 func v4ToInt(_ ip: String) -> UInt32? {
     let parts = ip.split(separator: ".", omittingEmptySubsequences: false)
     guard parts.count == 4 else {
@@ -219,7 +220,7 @@ func v4ToInt(_ ip: String) -> UInt32? {
     }
     var value: UInt32 = 0
     for part in parts {
-        guard !part.isEmpty, part.allSatisfy({ $0.isASCII && $0.isNumber }),
+        guard !part.isEmpty, part.count == 1 || part.first != "0", part.allSatisfy({ $0.isASCII && $0.isNumber }),
             let byte = UInt32(part), byte <= 255
         else {
             return nil
