@@ -114,6 +114,24 @@ struct SharingTests {
         await #expect(throws: CancellationError.self) { try await leader.value }
     }
 
+    // Each was asked again on its own, one after the other.
+    @Test("a batch whose leading batch was cancelled asks again in one batch")
+    func aCancelledBatchLeavesItsAddressesToOneBatch() async throws {
+        let ips = (1...5).map { "9.9.9.\($0)" }
+        let stub = Self.delayed(ips)
+        let client = Self.client(stub)
+
+        let leader = Task { try await client.lookupBatch(ips) }
+        try await Task.sleep(for: .milliseconds(100))
+        let waiter = Task { try await client.lookupBatch(ips) }
+        try await Task.sleep(for: .milliseconds(50))
+        leader.cancel()
+
+        let answers = try await waiter.value
+        #expect(answers.values.map(\.ip) == ips)
+        #expect(await stub.calls == ["batch", "batch"])
+    }
+
     @Test("a cancelled waiter returns at once and leaves the request to its leader")
     func aCancelledWaiterLeavesItsLeader() async throws {
         // The leader lands seconds after the cancel, so a waiter that held on to it is
