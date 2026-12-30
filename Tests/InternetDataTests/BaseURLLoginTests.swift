@@ -7,11 +7,19 @@ import Testing
 /// `alice` and port 123, where the API key would go.
 @Suite("A password past the host")
 struct BaseURLLoginTests {
-    // The last two end the password at a `/` just before the `@`, in front of a host with no dot.
+    // Past the corpus: a password ending at a `/` before the `@`, an `@` in a path, a query or a
+    // fragment, and a backslash, a `//` or a second `@` ahead of one.
     @Test(
         "every call refuses it as a bad request and sends nothing",
         arguments: Corpus.shared.baseUrlLogin.refused + [
             "https://alice:123/x/@gateway/v1", "https://alice:/x/@gateway",
+            "https://proxy.example.test/v1/@edge", "https://user:pw@proxy.example.test/v1/@edge",
+            "https://[::1]/v1/@edge", "https://proxy.example.test/a@b", "https://proxy.example.test/@v1",
+            "https://proxy.example.test?key=a@b", "https://proxy.example.test/v1#a@b",
+            "https://alice:12/3\\@gateway", "https://alice://456@gateway", "https://alice:123//@gateway",
+            "https://alice:p@ss/word@gateway", "https://alice:12/3\t@gateway", "http:alice:123@gateway",
+            // The OAuth calls go to the host with its `api.` dropped, which must not lose the `@`.
+            "https://api.alice:12/3@gateway", "https://api.alice:12?3@gateway", "https://api-a.alice:12#3@gateway",
         ],
     )
     func everyCallRefusesIt(_ text: String) async throws {
@@ -55,15 +63,15 @@ struct BaseURLLoginTests {
         await #expect(stub.callCount == 0)
     }
 
-    // A literal `@` in a path goes percent-encoded, and one that opens a later segment stays as it is.
+    // A literal `@` in a path is written `%40`, and the one that ends a login before the host stays.
     @Test(
-        "a base URL whose @ is a path's own is used",
+        "a base URL with a login before its host, or an @ written %40, is used",
         arguments: Corpus.shared.baseUrlLogin.accepted + [
-            "https://proxy.example.test/v1/@edge", "https://user:pw@proxy.example.test/v1/@edge",
-            "https://[::1]/v1/@edge",
+            "https://proxy.example.test/v1/%40edge", "https://user:p%40ss@proxy.example.test/v1/%40edge",
+            "https://[::1]/v1/%40edge",
         ],
     )
-    func aPathsOwnAtIsTaken(_ text: String) async throws {
+    func aLoginOrAnEncodedAtIsTaken(_ text: String) async throws {
         let stub = StubTransport.answering("9.9.9.9")
         let client = InternetDataClient(options: .init(
             baseURL: try #require(URL(string: text)), transport: stub,

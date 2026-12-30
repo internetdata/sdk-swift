@@ -64,29 +64,15 @@ let strayAtMessage = "the base URL has a bare @ past its host: percent-encode a 
     + " and write an @ in a path as %40"
 
 /// Whether a base URL holds a bare `@` past its host. A password with a raw `/`, `?` or `#` ends the host early,
-/// so `https://alice:12/3@host` is read as the host `alice`, and the API key would go there. An `@` is a path's
-/// own only where the URL names no port and it opens a segment after the first that holds no `.` or `:`, as in
-/// `/v1/@edge`.
+/// so `https://alice:12/3@host` is read as the host `alice`, and the API key would go there. No shape of path is
+/// exempt, since each one also fits some password.
 func holdsStrayAt(_ url: URL) -> Bool {
     let text = url.absoluteString
     // With no `//` after the scheme there is no host for a login to be in front of.
     guard let colon = text.firstIndex(of: ":"), text[colon...].hasPrefix("://") else {
         return text.contains("@")
     }
-    let rest = text[text.index(colon, offsetBy: 3)...]
-    let past = rest.drop { !"/?#".contains($0) }
-    // A password cut short at a `/` leaves `user:` or `user:123` behind, which reads as a host and its port.
-    let server = rest[..<past.startIndex].split(separator: "@", omittingEmptySubsequences: false).last ?? ""
-    let namesPort = (server.lastIndex(of: "]").map { server[$0...] } ?? server).contains(":")
-    let path = past.prefix { $0 != "?" && $0 != "#" }
-    if past[path.endIndex...].contains("@") {
-        return true
-    }
-    // A path starts with its `/`, so its first segment is the second piece.
-    return path.split(separator: "/", omittingEmptySubsequences: false).enumerated().contains { index, segment in
-        segment.contains("@")
-            && (namesPort || index < 2 || segment.first != "@" || segment.dropFirst().contains { "@.:".contains($0) })
-    }
+    return text[text.index(colon, offsetBy: 3)...].drop { !"/?#".contains($0) }.contains("@")
 }
 
 /// Reads an RFC 3339 `date-time`, and nothing else.
