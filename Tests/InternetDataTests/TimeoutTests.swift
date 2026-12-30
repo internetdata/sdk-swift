@@ -271,6 +271,29 @@ struct TimeoutTests {
         #expect(await stub.callCount == 0)
     }
 
+    // AsyncHTTPClient's own pool holds 8 HTTP/1.1 connections a host, so a ninth request waited for one
+    // against its own timeout.
+    @Test("more than eight requests at a time reach an HTTP/1.1 origin")
+    func moreThanEightRequestsAtATime() async throws {
+        let origin = try await TestOrigin.start { path in
+            var answer = TestOrigin.Answer.json(StubTransport.answerJSON(for: String(path.dropFirst())))
+            answer.delay = .seconds(4)
+            return answer
+        }
+        defer { Task { try? await origin.stop() } }
+        // Room for one round of answers, not for two.
+        let client = Self.client(origin, timeout: .seconds(7))
+
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for i in 1...20 {
+                group.addTask { _ = try await client.lookup("9.9.9.\(i)") }
+            }
+            try await group.waitForAll()
+        }
+
+        #expect(origin.receivedPaths.count == 20)
+    }
+
     static func client(
         _ origin: TestOrigin, retries: Int = 0, timeout: Duration = Self.timeout,
     ) -> InternetDataClient {

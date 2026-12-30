@@ -28,10 +28,13 @@ enum DefaultTransport {
         configuration: .init(client: httpClient, timeout: .hours(24 * 365)),
     )
 
-    private static let httpClient = HTTPClient(
-        eventLoopGroupProvider: .singleton,
-        configuration: HTTPClient.Configuration(redirectConfiguration: .disallow),
-    )
+    private static let httpClient: HTTPClient = {
+        var configuration = HTTPClient.Configuration(redirectConfiguration: .disallow)
+        // At its default of 8 a host, a ninth HTTP/1.1 request waited for a connection against its own
+        // timeout, whatever `concurrency` asked for.
+        configuration.connectionPool.concurrentHTTP1ConnectionsPerHostSoftLimit = 256
+        return HTTPClient(eventLoopGroupProvider: .singleton, configuration: configuration)
+    }()
 }
 
 /// Names this library in every request's `User-Agent`: the API's, OAuth's and
