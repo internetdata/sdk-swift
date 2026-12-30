@@ -211,6 +211,8 @@ import InternetData
 isBogon("10.0.0.1")   // true
 ```
 
+Text that is no address answers `false`, such as `010.0.0.1` with its leading zero, so `false` alone does not say an address is public.
+
 ### Errors
 
 Failures throw an `InternetDataError` carrying a `kind`, the API's own message, and an `isRetryable` flag:

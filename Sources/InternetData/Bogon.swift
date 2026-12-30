@@ -6,6 +6,9 @@
 /// itself and they never cost a request. An IPv6 address is judged without its
 /// zone (`fe80::1%eth0`). The same check is available as
 /// ``InternetDataClient/isBogon(_:)`` on a client you already hold.
+///
+/// Text that is no address answers `false` too, an IPv4 part with a leading
+/// zero (`010.0.0.1`) included, so `false` alone does not say an address is public.
 public func isBogon(_ ip: String) -> Bool {
     let ip = unmapped(unzoned(ip))
     // Routed on the colon rather than by trying both tables: what still has one

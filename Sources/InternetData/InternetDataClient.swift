@@ -99,7 +99,8 @@ public struct InternetDataClient: Sendable {
 
     /// Whether an address is private, loopback, link-local, documentation,
     /// multicast or otherwise not routable, including the IPv6 equivalents and
-    /// the 6to4 and Teredo ranges. An IPv6 address's zone is ignored.
+    /// the 6to4 and Teredo ranges. An IPv6 address's zone is ignored. Text that is
+    /// no address answers `false`, an IPv4 part with a leading zero included.
     ///
     /// These are the addresses ``lookup(_:retries:timeout:)`` answers locally. Exposed
     /// here so the check is reachable from the client you already hold; the same
