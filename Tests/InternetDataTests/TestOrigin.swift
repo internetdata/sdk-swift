@@ -45,7 +45,9 @@ final class TestOrigin: Sendable {
     /// The `User-Agent` header of every request.
     var receivedUserAgents: [String?] { log.userAgents }
 
-    static func start(_ answer: @escaping @Sendable (String) -> Answer) async throws -> TestOrigin {
+    static func start(
+        port: Int = 0, _ answer: @escaping @Sendable (String) -> Answer,
+    ) async throws -> TestOrigin {
         let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
         let log = RequestLog()
         let channel = try await ServerBootstrap(group: group)
@@ -58,7 +60,7 @@ final class TestOrigin: Sendable {
                     channel.pipeline.addHandler(Handler(answer: answer, log: log))
                 }
             }
-            .bind(host: "127.0.0.1", port: 0)
+            .bind(host: "127.0.0.1", port: port)
             .get()
         return TestOrigin(channel: channel, group: group, log: log)
     }

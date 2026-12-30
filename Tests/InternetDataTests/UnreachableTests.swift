@@ -21,6 +21,27 @@ struct UnreachableTests {
         try await Self.expectAPromptFailure("http://no-such-host.invalid")
     }
 
+    // Nothing retries a token call, so a connection that fails once must not end a device sign-in.
+    @Test("a token call keeps trying to connect")
+    func aTokenCallKeepsTryingToConnect() async throws {
+        let first = try await TestOrigin.start { _ in .listing }
+        let port = first.port
+        try await first.stop()
+        // Room for the ten seconds an Apple platform may hold the first try.
+        let client = InternetDataClient(options: .init(
+            baseURL: try #require(URL(string: "http://127.0.0.1:\(port)")), retries: 0, timeout: .seconds(30),
+        ))
+
+        let exchange = Task { try await client.oauth.exchangeRefreshToken("token", clientID: "client") }
+        try await Task.sleep(for: .milliseconds(500))
+        let back = try await TestOrigin.start(port: port) { _ in
+            .json(#"{"access_token":"a","token_type":"Bearer","expires_in":60}"#)
+        }
+        defer { Task { try? await back.stop() } }
+
+        #expect(try await exchange.value.accessToken == "a")
+    }
+
     private static func expectAPromptFailure(_ base: String) async throws {
         let client = InternetDataClient(options: .init(
             baseURL: try #require(URL(string: base)), retries: 0, timeout: .seconds(8),

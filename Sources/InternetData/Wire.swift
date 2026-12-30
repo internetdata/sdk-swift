@@ -6,9 +6,9 @@ import OpenAPIRuntime
 
 /// The transport used when ``InternetDataClient/Options/transport`` is left unset.
 ///
-/// One `HTTPClient` for the whole process, held in a global so it is never
-/// deallocated. That matters: AsyncHTTPClient's `deinit` traps in debug builds
-/// when a client was not shut down, and an SDK whose first README line is
+/// Its `HTTPClient`s are one pair for the whole process, held in a global so they
+/// are never deallocated. That matters: AsyncHTTPClient's `deinit` traps in debug
+/// builds when a client was not shut down, and an SDK whose first README line is
 /// `InternetDataClient(apiKey:)` must not impose a shutdown contract on its
 /// caller. This is the model `HTTPClient.shared` already uses, with one
 /// difference that is the whole reason we do not simply use it: **redirects are
@@ -23,25 +23,36 @@ import OpenAPIRuntime
 /// at its default of a minute it would cut short a client whose own
 /// ``InternetDataClient/Options/timeout`` is longer; the library's per-attempt
 /// bound is the one that fires.
-enum DefaultTransport {
-    static let shared: any ClientTransport = AsyncHTTPClientTransport(
-        configuration: .init(client: httpClient, timeout: .hours(24 * 365)),
-    )
+struct DefaultTransport: ClientTransport {
+    static let shared: any ClientTransport = DefaultTransport()
 
-    private static let httpClient: HTTPClient = {
+    // A connection that fails (refused, no DNS answer, a bad certificate) fails its attempt at once.
+    // Retried inside AsyncHTTPClient it held each attempt 10 s, and a shorter timeout said only that it
+    // timed out. This library does its own retries.
+    private let calls = DefaultTransport.over(retryingConnections: false)
+    // Nothing retries an OAuth token call, so there AsyncHTTPClient still does: a device sign-in
+    // outlasts a network that drops for a moment.
+    private let tokenCalls = DefaultTransport.over(retryingConnections: true)
+
+    func send(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        let transport = request.path == "/oauth/token" ? tokenCalls : calls
+        return try await transport.send(request, body: body, baseURL: baseURL, operationID: operationID)
+    }
+
+    private static func over(retryingConnections: Bool) -> AsyncHTTPClientTransport {
         var configuration = HTTPClient.Configuration(redirectConfiguration: .disallow)
         // At its default of 8 a host, a ninth HTTP/1.1 request waited for a connection against its own
         // timeout, whatever `concurrency` asked for. Not higher: a burst opens this many sockets before
         // HTTP/2 is agreed, and macOS commonly gives a process 256 file descriptors.
         configuration.connectionPool.concurrentHTTP1ConnectionsPerHostSoftLimit = 64
-        // A connection that fails (refused, no DNS answer, a bad certificate) fails its attempt at once.
-        // Retried in here it held each attempt 10 s, and a shorter timeout said only that it timed out.
-        // This library does its own retries.
-        configuration.connectionPool.retryConnectionEstablishment = false
-        // The same on Apple platforms, where Network.framework waits for the network to change instead.
-        configuration.networkFrameworkWaitForConnectivity = false
-        return HTTPClient(eventLoopGroupProvider: .singleton, configuration: configuration)
-    }()
+        configuration.connectionPool.retryConnectionEstablishment = retryingConnections
+        // The same on Apple platforms, where Network.framework waits for the network to change.
+        configuration.networkFrameworkWaitForConnectivity = retryingConnections
+        let client = HTTPClient(eventLoopGroupProvider: .singleton, configuration: configuration)
+        return AsyncHTTPClientTransport(configuration: .init(client: client, timeout: .hours(24 * 365)))
+    }
 }
 
 /// Names this library in every request's `User-Agent`: the API's, OAuth's and
