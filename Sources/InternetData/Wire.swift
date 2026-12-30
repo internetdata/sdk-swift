@@ -48,8 +48,9 @@ struct DefaultTransport: ClientTransport {
         // HTTP/2 is agreed, and macOS commonly gives a process 256 file descriptors.
         configuration.connectionPool.concurrentHTTP1ConnectionsPerHostSoftLimit = 64
         configuration.connectionPool.retryConnectionEstablishment = retryingConnections
-        // The same on Apple platforms, where Network.framework waits for the network to change.
-        configuration.networkFrameworkWaitForConnectivity = retryingConnections
+        // On Apple platforms Network.framework would hold a failed connection until the network changes,
+        // which keeps a call that retries from trying again (measured on macOS: refused after 10 s).
+        configuration.networkFrameworkWaitForConnectivity = false
         let client = HTTPClient(eventLoopGroupProvider: .singleton, configuration: configuration)
         return AsyncHTTPClientTransport(configuration: .init(client: client, timeout: .hours(24 * 365)))
     }

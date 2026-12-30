@@ -27,7 +27,6 @@ struct UnreachableTests {
         let first = try await TestOrigin.start { _ in .listing }
         let port = first.port
         try await first.stop()
-        // Room for the ten seconds an Apple platform may hold the first try.
         let client = InternetDataClient(options: .init(
             baseURL: try #require(URL(string: "http://127.0.0.1:\(port)")), retries: 0, timeout: .seconds(30),
         ))
