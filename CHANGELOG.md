@@ -2,6 +2,20 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 2.3.1 are described by their release commits.
 
+## 4.6.2 - 2026-12-30
+
+### Fixes
+
+- Take the published spec of 2026-12-29: new words for a low ISP proxy confidence ([`2dd2ee4`](https://github.com/internetdata/sdk-swift/commit/2dd2ee4c6fc00626c7a6698dd50d2e14ade0cc84))
+- Refuse every bare @ past a base URL's host ([`0ca1544`](https://github.com/internetdata/sdk-swift/commit/0ca154432197f407fee684b6ba7b784f5c0edcdd))
+- Refuse an IPv4 address written with leading zeros, such as 010.8.8.8 ([`cfe6367`](https://github.com/internetdata/sdk-swift/commit/cfe63675875676f150714bf8029d6b755b6c3b20))
+- A host of brackets alone is an error, not a crash ([`fa334b0`](https://github.com/internetdata/sdk-swift/commit/fa334b03d8e314be0e4eaa71f636b5f3b9d77b08))
+- Send more than eight requests at a time over HTTP/1.1 ([`715b925`](https://github.com/internetdata/sdk-swift/commit/715b925d0a0fbf0a62efdef1b8100ac5499570d9))
+- Fail at once, with the cause, when the API can't be reached ([`40d5c13`](https://github.com/internetdata/sdk-swift/commit/40d5c13830c99de27e326a749efafca5da803f7b))
+- A batch waiting on a canceled one asks again in one batch ([`986317d`](https://github.com/internetdata/sdk-swift/commit/986317dbf1d135cc3197f2227762a00628469915))
+- Open at most 64 HTTP/1.1 connections a host ([`0b7fb83`](https://github.com/internetdata/sdk-swift/commit/0b7fb83e343af246447a8b09e93e7b3d8471cf16))
+- An OAuth token call still retries a connection that fails ([`faba986`](https://github.com/internetdata/sdk-swift/commit/faba9866ef33bdfd4a9c6d9b0ba4f197e35b851b))
+
 ## 4.6.1 - 2026-12-29
 
 ### Fixes
