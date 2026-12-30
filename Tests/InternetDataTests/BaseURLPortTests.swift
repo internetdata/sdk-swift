@@ -40,6 +40,17 @@ struct BaseURLPortTests {
         }
     }
 
+    // The default transport takes the brackets off a host, and ended the process on the empty one left.
+    @Test("a host of brackets alone is a bad request", arguments: ["http://%5B", "https://%5B", "http://%5B%5D"])
+    func aHostOfBracketsIsRefused(_ text: String) async throws {
+        let base = try #require(URL(string: text))
+        let client = InternetDataClient(options: .init(apiKey: "key", baseURL: base, retries: 0))
+
+        let failure = await #expect(throws: InternetDataError.self) { try await client.lookup("9.9.9.9") }
+
+        #expect(failure?.kind == .badRequest)
+    }
+
     // RFC 3986 lets a port be empty, which means the scheme's own.
     @Test("an empty port is no port", arguments: ["http://[::1]:", "http://127.0.0.1:", "http://localhost:"])
     func anEmptyPortIsTaken(_ text: String) async throws {

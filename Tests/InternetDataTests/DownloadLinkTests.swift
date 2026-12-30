@@ -47,6 +47,7 @@ struct DownloadLinkTests {
             "http://no-such-host.invalid/vpn_ip_v1.mmdb", "http:///vpn_ip_v1.mmdb",
             "http://[not-an-address]/vpn_ip_v1.mmdb", "http://exa mple.com/vpn_ip_v1.mmdb",
             "ftp://127.0.0.1/vpn_ip_v1.mmdb", "file:///etc/vpn_ip_v1.mmdb", "http://127.0.0.1:x/vpn_ip_v1.mmdb",
+            "http://%5B/vpn_ip_v1.mmdb", "https://%5D/vpn_ip_v1.mmdb", "http://%5B%5D/vpn_ip_v1.mmdb",
         ],
     )
     func anUnusableLinkIsOurError(_ target: String) async throws {

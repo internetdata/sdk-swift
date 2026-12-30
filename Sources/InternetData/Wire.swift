@@ -46,13 +46,16 @@ struct NamedTransport: ClientTransport {
     func send(
         _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
     ) async throws -> (HTTPResponse, HTTPBody?) {
-        // The default transport traps on a port past 65535, and the client's
-        // initializer cannot throw, so such a base URL is refused here.
+        // The client's initializer cannot throw, so a base URL it cannot use is refused here: one whose
+        // password names another host, and a port or host the default transport traps on.
+        guard !holdsStrayAt(baseURL) else {
+            throw InternetDataError(kind: .badRequest, message: strayAtMessage)
+        }
         guard hasDialablePort(baseURL) else {
             throw InternetDataError(kind: .badRequest, message: "the base URL's port is past 65535")
         }
-        guard !holdsStrayAt(baseURL) else {
-            throw InternetDataError(kind: .badRequest, message: strayAtMessage)
+        guard hasDialableHost(baseURL) else {
+            throw InternetDataError(kind: .badRequest, message: "the base URL's host is brackets alone")
         }
         var request = request
         request.headerFields[.userAgent] = Self.userAgent
