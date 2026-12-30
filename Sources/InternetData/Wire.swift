@@ -33,6 +33,12 @@ enum DefaultTransport {
         // At its default of 8 a host, a ninth HTTP/1.1 request waited for a connection against its own
         // timeout, whatever `concurrency` asked for.
         configuration.connectionPool.concurrentHTTP1ConnectionsPerHostSoftLimit = 256
+        // A connection that fails (refused, no DNS answer, a bad certificate) fails its attempt at once.
+        // Retried in here it held each attempt 10 s, and a shorter timeout said only that it timed out.
+        // This library does its own retries.
+        configuration.connectionPool.retryConnectionEstablishment = false
+        // The same on Apple platforms, where Network.framework waits for the network to change instead.
+        configuration.networkFrameworkWaitForConnectivity = false
         return HTTPClient(eventLoopGroupProvider: .singleton, configuration: configuration)
     }()
 }
