@@ -63,7 +63,9 @@ public struct LookupResult: Sendable, Hashable {
     public let isSmtp: Bool?
     /// In Web IP: a web server answered here on port 80 or 443. On a paid plan that includes it.
     public let isWeb: Bool?
-    /// In DNS Resolver IP: an open DNS resolver answered here. On a paid plan that includes it.
+    /// In DNS Resolver IP: a DNS server answered here, which may be a name server that answers for its
+    /// own domains alone. One that looks up names for anybody has both `recursionAvailable` and
+    /// `answerCorrect` true in ``DnsResolverDetail``. On a paid plan that includes it.
     public let isDnsResolver: Bool?
     /// In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan
     /// that includes it.
@@ -404,7 +406,7 @@ public struct WebDetail: Sendable, Hashable {
     public let lastSeen: String
 }
 
-/// The open DNS resolver that answered here, from DNS Resolver IP.
+/// The DNS server that answered here, from DNS Resolver IP.
 public struct DnsResolverDetail: Sendable, Hashable {
     public let port: Int?
     /// It offered recursion.

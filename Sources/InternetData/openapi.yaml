@@ -13,7 +13,7 @@ info:
     email: support@internetdata.io
     url: https://internetdata.io
   termsOfService: https://internetdata.io/terms
-  version: 2026.12.29.6
+  version: 2026.12.30.2
 servers:
   - url: https://internetdata.io
 tags:
@@ -3369,6 +3369,10 @@ paths:
                   summary: ips, asns and domains must hold between 1 and 1000 items in all
                   value:
                     error: ips, asns and domains must hold between 1 and 1000 items in all
+                e3:
+                  summary: user_agents must be an object of strings, keyed by the addresses in ips
+                  value:
+                    error: user_agents must be an object of strings, keyed by the addresses in ips
         '401':
           description: No key, or a key that does not work.
           content:
@@ -3774,11 +3778,12 @@ components:
         open:
           type: boolean
           description: |
-            An Open database: free under CC BY-SA 4.0 (credit InternetData,
-            https://internetdata.io, and share what you build from it under
-            the same license). Every organization holds a `standard` license
-            to it from the start, which `standing` and `license_type` report
-            like any other.
+            An Open database: free under CC BY-SA 4.0. If you share the data
+            itself, name InternetData (https://internetdata.io) and the license
+            (https://creativecommons.org/licenses/by-sa/4.0/), with a link to
+            each. A changed copy that you publish keeps that license. Every
+            organization holds a `standard` license to it from the start, which
+            `standing` and `license_type` report like any other.
         license_type:
           type: string
           nullable: true
@@ -5775,7 +5780,10 @@ components:
           description: 'In Web IP: a web server answered here on port 80 or 443. On a paid plan.'
         is_dns_resolver:
           type: boolean
-          description: 'In DNS Resolver IP: an open DNS resolver answered here. On a paid plan.'
+          description: >-
+            In DNS Resolver IP: a DNS server answered here, which may be a name server that answers
+            for its own domains alone. One that looks up names for anybody has both
+            `recursion_available` and `answer_correct` true in `dns_resolver`. On a paid plan.
         is_bittorrent:
           type: boolean
           description: 'In BitTorrent IP: a BitTorrent client was seen here in the last 90 days. On a paid plan.'
