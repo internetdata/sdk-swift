@@ -74,7 +74,7 @@ public struct LookupResult: Sendable, Hashable {
     /// ``place`` says which. On a paid plan.
     public let isPlace: Bool?
 
-    /// VPN IP's row, empty when `isVpn` is false. On a paid plan that includes it.
+    /// VPN IP's row, empty when `isVpn` is false. On a paid plan that includes it; its `confidence` on the max tier.
     public let vpn: ClassDetail?
     /// Tor IP's row, empty when `isTor` is false.
     public let tor: ClassDetail
